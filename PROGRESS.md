@@ -14,8 +14,6 @@ Next action: Saurabh runs the LeetCode snippet from the Profiles page (gate S4),
 | S0 API review (profile sync) | approved (Saurabh: "Done all 3 needs me part") | 2026-10-13 |
 | S2 Codeforces live (profile sync) | approved (same message) | 2026-10-13 |
 | S4 LeetCode live (profile sync) | waiting: run the snippet from the Profiles page once and confirm | 2026-10-13 |
-| DL1 L2.1 exemplar review (design tracks) | approved (Saurabh: "All good, just the images used aren't very good"; diagrams fixed 2026-10-19: Mermaid now an SVG image with a readable theme and dark mode) | 2026-10-19 |
-| DH1 H4.2 exemplar review (design tracks) | approved (same message; the run.md practicality check by Saurabh is not confirmed) | 2026-10-19 |
 | B0 pattern lists review | approved | 2026-10-02 |
 | M0 test deploy | changed to GitHub Pages (server unreachable); first publish succeeded (Pages run #3) | 2026-10-02 |
 | B1 spot-check | Saurabh said "Continue"; taken as go-ahead for B2 in the bank plan's default order. Spot-check notes still welcome in FEEDBACK.md | 2026-10-02 |
@@ -33,19 +31,6 @@ Next action: Saurabh runs the LeetCode snippet from the Profiles page (gate S4),
 | R1 retrofit of the other 24 topics (0.1–3.8) | done, approved | 2026-10-10 |
 | Bank fill review | approved (10 complete, 15 short with exhaustion records) | 2026-10-09 |
 
-## Design tracks (DESIGN_TRACKS_PLAN.md)
-| Milestone | Status |
-|---|---|
-| D0 infrastructure | in progress, redone for Revision 5 (2026-10-18, merged to `main`; all further work happens on `main`). **Done:** toolchains installed and recorded (Go 1.27.2, GCC 16 snapshot, Node 24, Docker 29.9 + Compose 5.6; `docs/design/TOOLCHAINS.md`); `code/go.mod`, `code/shared/` (`check.hpp`, `cxxflags.sh`, `simnet` sync + async, `faultproxy`, `loadgen`, `capcalc`, `constants.json`) with tests; every script of Section 9 and 18.3 (`change_cost`, `test_design`, `exercise_kit_check`, `new_attempt`, `labserver`, `new_topic`, `new_kit`, `inventory_check`), tested; the Appendix A (solution unit), B (claim + lab) and C (kit) samples re-run on the new toolchains; lab server initialised in local mode, all four stacks started, health-checked and stopped, one Kafka topic created and consumed; templates; 100 curriculum rows (48 LLD from L0.0, 52 HLD with `lab` and `infra`), schemas and validators D2-D9, D13, D15-D18 (+ D14 in `check_built.mjs`); `rubrics.yaml`, `product-names.yaml`, `design.config.yaml`; CI jobs; routes of Section 18.6 (build-verified on Astro 7.3.5 / Starlight 0.42.5); every component and page of Section 11.7 on LLD and HLD placeholder topics, checked in Chromium at desktop and 375 px (`tests/e2e-design.sh`); the exercise inventory for all 100 topics (`src/data/exercises/INVENTORY.yaml`, totals in `notes/design/INVENTORY.md`). **Also done:** build-time Mermaid (D10, `rehype-mermaid` with Playwright Chromium; design browser e2e 51 ok); CI no longer runs the CP-track `npm test` or `tests/e2e.sh` (cost; they still run locally). **Not done:** D1/D19 on real topic files, the SSH path of `labserver.sh` (only local mode was run), an older Redis licence decision (see Questions), a released GCC 16.x (see TOOLCHAINS.md) |
-| D0 review gate | done: Saurabh said `approved` on 2026-10-18 (local-mode lab server accepted; SSH path untested; Valkey, GCC 16.2, public repo decided; the four plan fixes listed under Questions went out for review, no objection with the approval) |
-| DL1 L2.1 Strategy exemplar | done 2026-10-18, tagged `topic-L2.1`: lesson, data, 22 exercises, 8 kits, code units; validate, `test_design`, kit check, site build and `check_built` green. Not done: the full beginner reading test |
-| L-A L0.0 C++ for object design | done 2026-10-19, tagged `topic-L0.0`: 4 claims (5 solution units under the sanitizers), 7 mistake programs run with their sanitizer output, 8 kits (5 rungs, checkpoint, 2 reviews; kit check green), 20 exercises, lesson; site build green. Not done: reading test. Also: the L2.1 drill now has 2 items answered by L0.0 cards (the drill quota) |
-| L-A L0.1 Classes, encapsulation, invariants | done 2026-10-19, tagged `topic-L0.1`: 4 claims (5 solution units under the sanitizers, exhaustive checks), 8 mistake programs run, 8 kits (kit check green), 22 exercises, lesson; site build green. Not done: reading test. L2.1 drill now has 3 earlier-card items |
-| L-A L0.2 Interfaces, virtual functions, vtable | done 2026-10-19, tagged `topic-L0.2`: 4 claims (6 solution units under the sanitizers, incl. a hand-written vtable), 9 mistake programs run (the course warning flags catch three before they run; each shown with and without the warning), 8 kits (5 rungs, checkpoint, 2 reviews; kit check green), 22 exercises, lesson; site build green. Not done: reading test |
-| L-A L0.3 Relationships: composition, aggregation, inheritance | done 2026-10-19, tagged `topic-L0.3`: 4 claims (6 solution units under the sanitizers), 9 mistake programs run (sanitizers catch the dangling part, the leak and the double free), 8 kits (5 rungs, checkpoint, 2 reviews; kit check green), 22 exercises, lesson; card ids renamed from the inventory (`owned-part`, `referred-part`, `true-subtype`) because the bare words would show in page text (D14). Not done: reading test |
-| L-A L0.4 UML: class and sequence diagrams in Mermaid | done 2026-10-19 , tagged `topic-L0.4`; site build passes: 4 claims (4 units; a diagram checker `code/shared/uml/uml_check.mjs` reads headers and recorded call traces), 9 mistake programs and scripts run, 8 kits (5 rungs, checkpoint, 2 reviews; kit check green), 20 exercises, lesson. Checker limits stated in the lesson: it does not read branch conditions or dependencies. Not done: reading test |
-| DH1 H4.2 Quorums exemplar | done 2026-10-18, tagged `topic-H4.2`: claims 1-3 (claim programs, calc), quorum lab with read repair and sloppy-quorum test, real three-process run with faultproxy (recorded, run on the dev machine, not the lab server), 6 mistake mutants, 5 lab-rung kits (kit check green), 24 exercises, lesson; site build green. Not done: lab-server integration and full-mode experiments (none planned for this lab), rubric calibration for cp-1, reading test |
-
 ## Profile sync (PROFILE_SYNC_PLAN.md)
 | Milestone | Status |
 |---|---|
@@ -61,8 +46,6 @@ Tests added: `tests/sync-*.test.mjs`, `tests/validate-sync.test.mjs` (node:test,
 
 ## Saurabh is studying
 - Topic: — (not reported yet)
-- LLD topic: — (not started)
-- HLD topic: — (not started)
 
 ## Topics
 | id | status | merged commit |
@@ -327,13 +310,3 @@ FILL_SHORT_TOPICS_PLAN.md for the completed topics 0.1–3.8. Full report: `bank
   (Original note:) (https://codeforces.com/apiHelp) in a normal browser: it is behind a Cloudflare challenge for scripts, so the rate limit (1 request per 2 seconds), anonymous access, and the verdict list in `src/lib/sync/schemas.ts` could not be re-checked.
 - Profile sync decisions that went beyond the plan: unknown Codeforces verdicts count as attempts and are noted in the sync log; the checkpoint drill rule becomes "min(8, drill items that still count)" when drill items are compromised; a checkpoint whose three problems are all compromised shows "needs replacement problems" and cannot be passed; LeetCode problems and unlinked platforms in a checkpoint or exam show "confirm by hand".
 - Not built, as the plan says to ask first (Section 19): CSES sync, contest-log import with an automatic upsolve list, multiple learners, background sync.
-
-### Design tracks: questions for Saurabh (D0)
-- **Redis licence. DECIDED 2026-10-18: Valkey 9.1.2 (BSD), stack verified.** Was: `redis:8.8.3` tri-licensed (RSALv2, SSPLv1 or AGPLv3). Running it locally for labs is fine. Do you want Valkey (BSD-licensed fork) instead? It speaks the same protocol, so no lab changes.
-- **GCC 16. DECIDED 2026-10-18: build 16.2.0 from source into `~/toolchains/gcc-16.2.0` (in progress).** Was: the only GCC 16 package for Ubuntu 24.04 is a development snapshot (`16.0.1 20260315`, "experimental"); all tests pass with `-std=c++23`. Build 16.2 from source, or keep the snapshot until a release is packaged?
-- **Repository: public (decided 2026-10-18).** Decides whether a self-hosted Actions runner on this server may run the integration job (Section 9.13). Not set up.
-- **Extra Go modules** (Section 9.5): none added. Expected later: a PostgreSQL driver, a MySQL driver, a Redis client, a Kafka client, a WebSocket library. Approve each when its lab needs it.
-- **Host ports.** PostgreSQL 5432 and MySQL 3306 are taken by other services on this server. Lab stacks use 15432, 13306, 16379 and 19092 via the gitignored `.env.labserver`; only about 2 GiB RAM is free, so stacks run one at a time.
-- **"Builds on" header line.** Revision 5 (Section 11.7) puts it back in the design `TopicHeader`; PLAN.md Revision 2.1 removed it for the CP track. Implemented as Revision 5 says, for design topics only.
-- **Plan fixes made while implementing** (Revision 5 text unchanged; tell me if you want it amended): (1) `labserver.sh` calls itself with `bash "$0"` (the plan's `"$0" sync` fails without an executable bit); (2) the `.env.labserver` DSN values are quoted, because the file is sourced by bash and `tcp(...)` is a syntax error unquoted; (3) the stack files take host ports from `LAB_*_PORT` variables so they can run beside existing services; (4) Appendix A's `tests.cpp` includes `shapes.hpp`, which the plan does not name as a file.
-- **Browser checks** need Chromium for Playwright. It was installed outside the repo (`/tmp/pw`); run `npm install --no-save playwright && npx playwright install chromium` in the repo to repeat `bash tests/e2e-design.sh`.

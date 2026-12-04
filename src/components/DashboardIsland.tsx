@@ -22,7 +22,7 @@ export default function DashboardIsland({ topics, problems }: { topics: DashTopi
   const topicState = useStore(getTopics, {});
   const settings = useStore(getSettings, {});
   const now = today();
-  const current = topics.find((t) => t.id === currentTopicOf(settings, 'cp'));
+  const current = topics.find((t) => t.id === currentTopicOf(settings));
 
   // Due reviews: a set is due from its date until every problem in it has a logged status.
   const dueReviews = topics.flatMap((t) => {

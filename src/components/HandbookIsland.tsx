@@ -13,7 +13,7 @@ export default function HandbookIsland({ topics, cards, groups }: { topics: { id
   const [flashIndex, setFlashIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   useEffect(() => {
-    const cur = getCurrentTopic('cp');
+    const cur = getCurrentTopic();
     const t = topics.find((x) => x.id === cur);
     if (t) setAsOf(t.order);
   }, []);

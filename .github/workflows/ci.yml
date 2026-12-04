@@ -1,12 +1,14 @@
-# PLAN.md Sections 14.1 and 14.3. Checks every push and pull request; deploys only when enabled.
+# Test: one build (validates data, then builds and checks the site). Pages builds main itself, so main is skipped here.
+# C++ lesson code is NOT tested here: run `bash scripts/test_units.sh code/<topic>` locally while writing a lesson.
 name: CI
 
 on:
   push:
+    branches-ignore: [main]
   pull_request:
 
 jobs:
-  check:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -15,38 +17,5 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Chromium for build-time Mermaid diagrams (D10)
-        run: npx playwright install --with-deps chromium
-      - name: Build (validates data and checks problem-bank/ is up to date)
-        run: npm run build
-
-  # Optional deploy-on-merge (PLAN.md Section 14.3). Off by default: set the repository variable
-  # DEPLOY_ENABLED to "true" and the secrets DEPLOY_SSH_KEY, DEPLOY_HOST, DEPLOY_PATH, SITE_URL.
-  deploy:
-    runs-on: ubuntu-latest
-    needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - name: Chromium for build-time Mermaid diagrams (D10)
-        run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium   # build-time Mermaid diagrams
       - run: npm run build
-        env:
-          SITE_URL: ${{ secrets.SITE_URL }}
-      - name: Upload with rsync over SSH
-        env:
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          host="${DEPLOY_HOST#*@}"
-          ssh-keyscan -H "$host" >> ~/.ssh/known_hosts
-          rsync -az --delete -e "ssh -i ~/.ssh/deploy_key" dist/ "$DEPLOY_HOST:$DEPLOY_PATH/"

@@ -4,12 +4,13 @@ sidebar:
   order: 13
 topic: "1.7"
 ---
+import { Code } from '@astrojs/starlight/components';
 import TopicHeader from '../../../components/TopicHeader.astro';
-import Ladder from '../../../components/Ladder.astro';
 import TheoremCode from '../../../components/TheoremCode.astro';
 import CodeSnippet from '../../../components/CodeSnippet.astro';
 import WhatYouNeed from '../../../components/WhatYouNeed.astro';
 import Cards from '../../../components/Cards.astro';
+import Ladder from '../../../components/Ladder.astro';
 import Drill from '../../../components/Drill.astro';
 import LookalikePairs from '../../../components/LookalikePairs.astro';
 import SelfTest from '../../../components/SelfTest.astro';
@@ -18,1437 +19,216 @@ import DecisionMapUpdate from '../../../components/DecisionMapUpdate.astro';
 
 <TopicHeader topic="1.7" />
 
-## What this note covers
+## 1. Why this topic exists
 
-This note covers: operators, the sign bit, 2's complement, sets as bitmasks, $x^{\text{th}}$ bit tricks and counting set bits. After that come the bit application problems (contribution technique, extending end, $k^{\text{th}}$ one in binary sequence, pair xor) and the built-in functions to remember.
+Here is a small problem. Given $n = 2 \cdot 10^5$ numbers below $2^{30}$, find the sum of $a_i \oplus a_j$ (exclusive or) over all pairs $i < j$.
 
-- Operators
-  - Sum identities (Theorem 1.7.1)
-- Two's complement (sign bit, -10 + 10, overflow)
-- Sets as bitmasks (union, intersection, all subsets)
-- $X^{\text{th}}$ bit: check / set / unset / flip
-- Counting set bits
-- Bit application: sum of all subarray ANDs (atomic item, extending end)
-- ORs and XORs
-  - XOR identities, XOR of a range, prefix XOR, example Red Scarf
-- Number of distinct AND values
-- Highest bit first (largest AND of a pair)
-- Question: index of $k^{\text{th}}$ 1 in binary sequence
-  - Example: Masked Popcount
-- Question: sum of all pair xor
-  - Per-bit sums over pairs
-- Question: sum of all subarray xor
-  - Per-bit sums over subarrays and over two arrays (Theorem 1.7.6)
-- Some functions to remember
-- Recognition cards
-- Quick revision
-- Check yourself
-- Practice problems
+The direct method computes every pair: $n^2 / 2 = 2 \cdot 10^{10}$ operations, about 200 seconds (topic 0.2). But exclusive or works on each binary digit separately: bit $b$ of $a_i \oplus a_j$ is 1 exactly when one of the two numbers has bit $b$ and the other does not. If $c_b$ of the numbers have bit $b$, then exactly $c_b (n - c_b)$ pairs have bit $b$ set in their XOR, and each of them adds $2^b$. So the answer is $\sum_b 2^b \, c_b (n - c_b)$: 30 counts, $O(30 n)$ in total.
 
-Terms used in this lesson: T.C. = time complexity, Ques = question, e.g. = for example, MSB = most significant bit (leftmost), LSB = least significant bit (rightmost), LC = LeetCode, B.S. = binary search, TLE = time limit exceeded, CP = competitive programming. Set bit = bit which is 1. Subarray = continuous part of the array. AND, OR, XOR (exclusive OR) = the bit operations `&`, `|`, `^`.
+This topic is about such arguments: operations that act on each bit separately, and what follows from that. XOR cancels equal values, so XORs over ranges come from prefix values just as sums do (topic 1.2). Sums over pairs or subarrays split into one count per bit. And since bit $b$ is worth more than all lower bits together, the best value is decided from the highest bit down.
 
-Why learn this? Take an array of $n = 10^5$ numbers and the question "what is the sum of the AND of every subarray?". There are $n(n+1)/2$, about $5 \cdot 10^9$, subarrays. At roughly $10^8$ simple operations per second that is about 50 seconds, far over a typical 1 to 2 second limit. The idea of this lesson: a number is 32 independent yes/no flags, so we can solve each flag alone. That costs about $32 \cdot 10^5 = 3.2 \cdot 10^6$ operations, which runs in a few milliseconds.
+## 2. Prerequisites and scope
 
-What you need before this note:
+### What you need
 
 <WhatYouNeed topic="1.7" />
 
-This note does not cover:
+### What this topic does not cover
 
-- The largest XOR of a value with any element of a changing set, using a binary tree of bits (binary trie). That is topic 5.7. Here the same question is answered offline, bit by bit.
-- Dynamic programming over subsets stored as bitmasks. That is topic 3.8.
-- Prefix sums of an array that changes, organised by the bits of the positions (Fenwick tree). That is topic 5.2.
+- The largest XOR of a value with any element of a changing set, using a binary tree of bits (binary trie). Covered in topic 6.3; here the same question is answered offline, bit by bit.
+- Dynamic programming over subsets stored as bitmasks. Covered in topic 3.7.
+- Prefix sums of an array that changes, organised by the bits of the positions (Fenwick tree). Covered in topic 5.2.
 - Linear algebra over bits (the XOR basis of a set of numbers). It is not part of this course.
-- The average of a bitwise result over a random choice, such as the expected XOR of a random subset. The per-bit counts of this note carry over, divided by the number of choices. That is topic 2.6.
 
-More terms used in this lesson:
+## 3. Definitions
 
-- The **prefix XOR** of an array is the running XOR from the start: `P[0] = 0` and `P[i+1] = P[i] ^ arr[i]`. Example: for $(3, 5, 6)$ it is $(0, 3, 6, 0)$.
-- The **lowest set bit** of $x > 0$ is $2^b$ for the smallest $b$ with bit $b$ equal to 1. It equals `x & -x`. Example: for $12 = 1100_2$ it is $4$.
-- The **popcount** of $x$ is the number of 1 bits in it. Example: the popcount of $13 = 1101_2$ is $3$.
+- The **bitwise operators** apply a rule to each bit position separately. For integers $x$ and $y$: bit $b$ of $x \,\&\, y$ (AND) is 1 when both bits are 1; of $x \mid y$ (OR) when at least one is 1; of $x \oplus y$ (exclusive or, XOR, written `x ^ y` in C++) when exactly one is 1; `~x` (NOT) flips every bit. Example: $12 = 1100_2$ and $10 = 1010_2$ give $12 \,\&\, 10 = 8$, $12 \mid 10 = 14$, $12 \oplus 10 = 6$.
+- We write $x_b$ for bit $b$ of $x$, so $x = \sum_b x_b 2^b$; in C++, `(x >> b) & 1`.
+- The **prefix XOR** of an array $a_1, \dots, a_n$ is $P_0 = 0$, $P_i = a_1 \oplus \dots \oplus a_i$. Example: for $(3, 5, 6)$ it is $(0, 3, 6, 0)$.
+- The **popcount** of $x \ge 0$ is the number of 1 bits in it: `__builtin_popcount(x)` for `int`, `__builtin_popcountll(x)` for `long long`. Example: the popcount of $13 = 1101_2$ is 3.
+- The **lowest set bit** of $x > 0$ is $2^b$ for the smallest $b$ with $x_b = 1$; it equals `x & -x`. Example: for $12 = 1100_2$ it is $4$.
 
-## Operators
+## 4. Theory and proofs
 
-Bit manipulation means working directly on the bits (the 0 and 1 digits) of a number. These are the operators used for it:
+### 4.1 XOR as addition without carries
 
-Operators : `~, |, &, ^, >>, <<, -`
+**Theorem 1.7.1 (XOR identities).** For all integers $x, y, z \ge 0$:
+1. $x \oplus y = y \oplus x$ and $(x \oplus y) \oplus z = x \oplus (y \oplus z)$, so a XOR of many values does not depend on their order or grouping.
+2. $x \oplus 0 = x$ and $x \oplus x = 0$.
+3. $x \oplus y = z$ exactly when $x = y \oplus z$.
+4. The XOR of a list of values equals the XOR of the values that appear in it an odd number of times.
 
-The logical operators are different. They work on whole true / false values:
+:::tip[In plain words]
+XOR of several numbers is the same in any order, XOR with 0 changes nothing, and XOR of a number with itself is 0. So in a list every value that appears twice cancels, and the XOR of the list is the XOR of the values that appear an odd number of times.
+:::
 
-The logical operators are `&&`, `||` and `!`.
+**A tiny instance.** In $(4, 7, 4, 2, 7)$ every value except 2 appears twice, so the XOR of the list is 2. A useful consequence, checked by the four cases of $n \bmod 4$: the XOR $0 \oplus 1 \oplus \dots \oplus n$ is $n$, $1$, $n + 1$ or $0$ when $n \bmod 4$ is $0$, $1$, $2$ or $3$.
 
-The table below shows each bit operator on 5 = 101 and 3 = 011.
+**Proof.**
+1. Each statement concerns each bit separately: bit $b$ of a XOR of several values is 1 exactly when an odd number of them have bit $b$ set, that is, it is the sum of their bits modulo 2 (topic 0.4).
+2. Sums modulo 2 do not depend on order or grouping, which gives part 1.
+3. Adding 0 changes nothing, and $x_b + x_b = 2 x_b$ is even, which gives part 2.
+4. For part 3, XOR both sides of $x \oplus y = z$ with $y$: by parts 1 and 2, $x \oplus y \oplus y = x \oplus 0 = x$, so $x = z \oplus y$; the converse is the same step.
+5. For part 4, reorder the list by part 1 so that equal values stand together; each pair of equal values gives 0 by part 2, and 0 changes nothing. $\square$
 
-| op | meaning | e.g. (5 = 101, 3 = 011) |
-|---|---|---|
-| `~` | flip every bit | `~5 = -6` |
-| `\|` | 1 if any bit is 1 | `5 \| 3 = 7` |
-| `&` | 1 if both bits are 1 | `5 & 3 = 1` |
-| `^` | 1 if bits are different | `5 ^ 3 = 6` |
-| `<<` | shift left, x2 per step | `5 << 1 = 10` |
-| `>>` | shift right, /2 per step | `5 >> 1 = 2` |
-
-Note: logical operators look at the whole number as true / false. `6 && 1` is true but `6 & 1 = 0`. Don't mix them.
-
-We write $x_b$ for bit $b$ of $x$, so $x = \sum_b x_b 2^b$. In C++ this is `(x >> b) & 1`. Every bit operator works on each $b$ alone: bit $b$ of $x \,\&\, y$ depends only on $x_b$ and $y_b$.
-
-### Sum identities (Theorem 1.7.1)
-
-Start with numbers. Take $a = 6 = 110_2$ and $b = 3 = 011_2$. Then $a \oplus b = 101_2 = 5$ and $a \,\&\, b = 010_2 = 2$. Check: $6 + 3 = 9$ and $5 + 2 \cdot 2 = 9$. Also $6 \mid 3 = 7 = 5 + 2$.
-
-**Theorem 1.7.1 (sum identities).** For integers $a, b \ge 0$:
-
-1. $a + b = (a \oplus b) + 2 (a \,\&\, b)$, and $a \mid b = (a \oplus b) + (a \,\&\, b)$.
-2. For $x > 0$, $x \,\&\, (x - 1)$ is $x$ with its lowest set bit cleared. So $x > 0$ is a power of two exactly when $x \,\&\, (x - 1) = 0$.
-3. For two's complement integers, `x & -x` is the lowest set bit of $x > 0$.
-
-In plain words: adding two numbers gives their XOR plus twice the bits they share, because the shared bits carry. Parts 2 and 3 are proved where they are used, in "Counting set bits" and in "Some functions to remember". Here is the proof of part 1.
-
-Why part 1 works:
-1. At one bit, $a_j + b_j = (a_j \oplus b_j) + 2 (a_j \,\&\, b_j)$. Check the four cases: $0+0 = 0+0$, $0+1 = 1+0$, $1+0 = 1+0$, $1+1 = 0 + 2 \cdot 1$.
-2. Multiply by $2^j$ and add over all $j$. This gives the first identity.
-3. For OR, $a_j \mid b_j = (a_j \oplus b_j) + (a_j \,\&\, b_j)$ at each bit. At most one of the two terms is 1 (they are never 1 together), so there is no carry and the sum of bits is exact.
-
-This proof needs: (1) part 1 holds for every pair of non-negative integers; (2) to recover $a$ and $b$ from $s = a + b$ and $x = a \oplus b$, the number $(s - x)/2$ must be a non-negative integer with no bit in common with $x$; (3) part 3 uses the signed type of $x$ (for 64-bit values write `x & -x` with `x` a `long long`, not an `int`).
+:::note[This proof needs]
+1. The values are combined with XOR only. AND and OR have no inverse: from $x \mid y$ and $y$ you cannot recover $x$.
+2. For signed types, negative values have their highest bit set; the identities still hold bit by bit, but comparisons and sums of such values need care. Use non-negative values (or `unsigned`) when bits are the point.
+:::
 
 <TheoremCode unit="1.7/thm-1" />
 
-Use: rebuild $a$ and $b$ from their sum $s$ and XOR $x$ (smallest $a$). By part 1, $s = x + 2c$ where $c = a \,\&\, b$. So we need $s \ge x$ and $s - x$ even, and then $c = (s - x)/2$. A bit cannot be common to both numbers and also be in exactly one of them, so we also need $c \,\&\, x = 0$. When all of this holds, $a = c$ and $b = c \mid x$ work. They share exactly the bits of $c$ and differ exactly at the bits of $x$. Every solution has the bits of $c$ in $a$, so $a = c$ is the smallest. Dry run: $s = 9$, $x = 5$ gives $c = 2$, $2 \,\&\, 5 = 0$, so $a = 2$ and $b = 2 \mid 5 = 7$, and indeed $2 + 7 = 9$ and $2 \oplus 7 = 5$. For $s = 10$, $x = 4$: $c = 3$, $a = 3$, $b = 7$. Alternative: decide $a$ and $b$ bit by bit from the lowest bit and track the carry; it is the same reasoning written as a loop. Cost: $O(1)$.
+The first example is the instance above; the other lines show the XOR of $0..n$ for $n \bmod 4 = 0, 1, 2, 3$.
 
-## Two's complement
 
-A computer stores a number in a fixed number of bits. To also store negative numbers, it uses the leftmost bit as the **sign bit**. A 1 means negative, and a 0 means positive (or zero). The figure shows an 8-bit box with the sign bit marked.
+### 4.2 Prefix XOR
 
-![8-bit box with the leftmost bit marked as sign bit](../../../assets/notes/1-7-bits/fig01_sign_bit.png)
+**Theorem 1.7.2 (prefix XOR).** Let $P$ be the prefix XOR of $a_1, \dots, a_n$. Then:
+1. The XOR of $a_l, \dots, a_r$ is $P_r \oplus P_{l-1}$, for $1 \le l \le r \le n$.
+2. That XOR equals $k$ exactly when $P_{l-1} = P_r \oplus k$. So the number of subarrays with XOR $k$ is the number of pairs $i < j$ with $P_i = P_j \oplus k$, counted in one pass with a map from prefix values to their counts, in $O(n \log n)$.
 
-*The sign bit has weight -128 in 8 bits.*
+:::tip[In plain words]
+Keep the running XOR of the array. The XOR of any range is the running XOR at its end combined with the running XOR just before its start, because the common part cancels. Counting subarrays with a given XOR is then counting pairs of prefix values.
+:::
 
-Negative numbers are stored as the two's complement of the positive number. The steps are: flip every bit (this is the 1's complement, written 1's complement), then add 1 (this gives the 2's complement). Here is the working for 5, drawn in the figure below:
+**A tiny instance.** For $(1, 2, 3, 4)$ the prefix XORs are $(0, 1, 3, 0, 4)$, and the XOR of $a_2 \oplus a_3 = 2 \oplus 3 = 1$ is $P_3 \oplus P_1 = 0 \oplus 1 = 1$.
 
-![5, then ~5, then +1 gives -5](../../../assets/notes/1-7-bits/fig02_twos_complement_5.png)
+**Proof.**
+1. $P_r = P_{l-1} \oplus (a_l \oplus \dots \oplus a_r)$ by grouping (Theorem 1.7.1, part 1).
+2. XOR both sides with $P_{l-1}$: since $P_{l-1} \oplus P_{l-1} = 0$, the XOR of the range is $P_r \oplus P_{l-1}$. This is part 1.
+3. By part 3 of Theorem 1.7.1, $P_r \oplus P_{l-1} = k$ exactly when $P_{l-1} = P_r \oplus k$.
+4. Each subarray $[l, r]$ corresponds to the pair $(i, j) = (l - 1, r)$ with $0 \le i < j \le n$, and back.
+5. The counting is the same as Theorem 1.2.2 with $\oplus$ in place of $-$: process $j = 0, 1, \dots, n$, add the count of $P_j \oplus k$ seen so far, then record $P_j$. $\square$
 
-*Start with 5, flip all the bits, add 1, and the result is -5.*
-
-The same steps for 10 are drawn below:
-
-Note: the first bit of the 1's complement of 10 is 1 (the flip of 0), not 0.
-
-![10, ~10, and -10](../../../assets/notes/1-7-bits/fig03_twos_complement_10.png)
-
-*The carry here goes two places, so the last two bits change.*
-
-Why does it work? Say 8 bits. Total patterns = 256. Flipping all bits of x gives 255 - x. Adding 1 gives 256 - x. So x + (-x) = 256, and 256 does not fit in 8 bits, so only 0 remains. This is why the machine can use the same adder circuit for both plus and minus.
-
-Example with x = 5: flipping gives 250, adding 1 gives 251 = `11111011`, and 5 + 251 = 256, which wraps to 0 in 8 bits. So `11111011` behaves exactly like -5.
-
-Range for 8 bits: -128 to 127. For int (32 bit): $-2^{31}$ to $2^{31}-1$.
-
-```cpp
-/*
-Problem: show how a computer stores a negative number with 8 bits.
-Take the 1's complement (flip every bit), then add 1. Keep only 8 bits.
-*/
-// Needs <bitset> and <string>.
-string bits8(unsigned char v){
-    return bitset<8>(v).to_string();   // e.g. 5 -> "00000101"
-}
-
-unsigned char ones_complement_8bit(unsigned char v){
-    return (unsigned char)(~v);        // ~v is an int, the cast keeps the low 8 bits
-}
-
-unsigned char twos_complement_8bit(unsigned char v){
-    return (unsigned char)(ones_complement_8bit(v) + 1);   // the carry out of bit 7 is dropped
-}
-```
-
-The output for 5 is `00000101 11111010 11111011`, and for 10 it is `00001010 11110101 11110110`.
-
-### -10 + 10
-
-The machine stores (-10) as the 2's complement of 10. To check, add (-10) and (+10) bit by bit. The figure below shows the sum:
-
-![-10 + 10 gives all zeros, carry out is dropped](../../../assets/notes/1-7-bits/fig04_minus10_plus10.png)
-
-*The 9th bit (the carry) is thrown away. The result is all zeros.*
-
-Next, overflow. INT_MAX is the largest positive value. For 8-bit it is 0 1 1 1 1 1 1 1 (= 127). (For 32 bit it is $2^{31}-1$.) Adding INT_MAX to itself gives `1 1 1 1 1 1 1 0` (for 8 bits).
-
-The result starts with 1, so it is read as negative. Which negative number? Take the 2's complement again to find its size. Flipping `1 1 1 1 1 1 1 0` gives `0 0 0 0 0 0 0 1`, and adding 1 gives `0 0 0 0 0 0 1 0`, which is 2.
-
-So INT_MAX + INT_MAX = -2 (overflow, wrapped around).
-
-![127 + 127 = 11111110 which is -2](../../../assets/notes/1-7-bits/fig05_overflow_127.png)
-
-*Overflow: the sum becomes negative.*
-
-Note: the 8-bit size is only for understanding. In C++ `int` overflow is undefined behaviour, so use `long long` when the sum can be big.
-
-Taking the 2's complement of a number gives its negative, and taking it once more gives the number back, as the figure shows:
-
-![X to -X to X with 2's complement on each arrow](../../../assets/notes/1-7-bits/fig06_negate_twice.png)
-
-*Taking the 2's complement twice brings us back to X.*
-
-## Sets as bitmasks
-
-A **bitmask** is an integer used as a row of yes/no flags: bit i says whether element i is in the set. One integer then stores a whole set, and set operations become single machine instructions.
-
-Example: take the array arr = $\{2, 3, 5, 7\}$. Each element gets a bit position (its index), and a mask says which elements are chosen.
-
-| element | 2 | 3 | 5 | 7 |
-|---|---|---|---|---|
-| index | 0 | 1 | 2 | 3 |
-
-The mask 6 = (0 1 1 0) is the set $\{3,5\}$. The bit positions are 3 2 1 0 from left to right, and the bits 1 and 2 are on, so it holds arr[1] = 3 and arr[2] = 5.
-
-The mask 10 = (1 0 1 0) is the set $\{3,7\}$.
-
-For a union we can take the OR: $\{3,5\} \cup \{3,7\} = \{3,5,7\}$ = 6 | 10. Written bit by bit:
-
-```
-6 | 10 =
-  0 1 1 0
-  1 0 1 0
- ---------
- {1 1 1 0}   = {3,5,7}
- {3 2 1 0}
-```
-
-Union (U) is the OR operation `|`, and intersection (∩) is the AND operation `&`.
-
-![masks 6 and 10 as subsets, their union and intersection](../../../assets/notes/1-7-bits/fig07_subset_masks.png)
-
-*A 1 at bit i means that arr[i] is inside the set. The intersection is 6 & 10 = 2 = $\{3\}$.*
-
-To list all subsets, use the masks themselves. A set of 3 elements has $2^3 = 8$ subsets, so:
-
-The set $\{ 2,3,5 \}$ has 3 elements, so it has $2^3 = 8$ subsets. We loop over the masks 0 to 7 to generate all of them.
-
-Think of it as: every number from 0 to $2^n - 1$ is one choice of "take / don't take" for each element. For example, mask = 5 = 101 means take arr[0] and arr[2]. T.C. = $O(2^n \cdot n)$.
-
-Cost with numbers: n = 20 gives $2^{20} \approx 10^6$ masks, each checked with 20 bit tests, so about $2 \cdot 10^7$ operations. That is fine. n = 40 gives $10^{12}$ masks, which is impossible. So this loop is for n up to about 20 to 25.
-
-Common mistake: for n = 31 or more, `1 << n` overflows `int`. Write `1ll << n` (the suffix `ll` makes the constant a 64-bit `long long`).
-
-```cpp
-// Fabricator/BitManipulation/SubSets.cpp
-void solve() {
-    int n;
-    cin>>n;
-
-    vector<int> arr(n);
-    for(auto &ele: arr) cin>>ele;
-
-    for(int mask = 0; mask < (1 << n); mask++){
-        for(int bit=0; bit<n; bit++){
-            if(mask & (1<<bit)){
-                cout<<arr[bit]<<" ";
-            }
-        }
-
-        cout<<endl;
-    }
-}
-```
-
-For $\{2,3,5\}$ it prints: (empty), `2`, `3`, `2 3`, `5`, `2 5`, `3 5`, `2 3 5`.
-
-## The $X$-th bit
-
-Four common jobs on the $x^{\text{th}}$ bit of a number $n$ (bit 0 is the rightmost): check it, set it to 1, unset it to 0, or flip it. Each one is a single expression:
-
-- check: `n & (1<<x)`
-- set: `n | (1<<x)`
-- unset: `n & (~(1<<x))`
-- flip: `n ^ (1<<x)`
-
-`1<<x` is the **mask**, a number with only the $x^{\text{th}}$ bit on. Everything else is just AND / OR / XOR with this mask.
-
-![check, set, unset, flip on n = 10](../../../assets/notes/1-7-bits/fig08_bit_operations.png)
-
-*The number n = 10 (1010), shown once with a 0 bit (x = 2) and once with a 1 bit (x = 1).*
-
-Note: check gives non-zero, not exactly 1. Compare with `!= 0` or use `(n >> x) & 1`. For `long long` use `1ll << x`, plain `1 << x` is an int.
-
-The version from his repository answers queries on a 64-bit number: 1 is check, 2 is set, 3 is unset, 4 is flip, 5 to 7 are popcount checks, 8 is popcount and 9 prints n.
-
-```cpp
-// Fabricator/BitManipulation/BitMagic1.cpp
-void solve() {
-    long long n = 0;
-    int q;
-    cin>>q;
-
-    while(q--){
-        int t, i;
-        cin>>t;
-        switch (t)
-        {
-            case 1:
-            cin>>i;
-            cout<<((n >> i) & 1ll)<<endl;
-            break;
-
-            case 2:
-            cin>>i;
-            n = n | (1ll << i);
-            break;
-
-            case 3:
-            cin>>i;
-            n = n & (~(1ll << i));
-            break;
-
-            case 4:
-            cin>>i;
-            n = n ^ (1ll << i);
-            break;
-
-            case 5:
-            cout<<(__builtin_popcountll(n) == 60)<<endl;
-            break;
-
-            case 6:
-            cout<<(__builtin_popcountll(n) > 0)<<endl;
-            break;
-
-            case 7:
-            cout<<(__builtin_popcountll(n) == 0)<<endl;
-            break;
-
-            case 8:
-            cout<<__builtin_popcountll(n)<<endl;
-            break;
-
-            case 9:
-            cout<<n<<endl;
-            break;
-        
-            default:
-            break;
-        }
-    }
-}
-```
-
-## Counting set bits
-
-Counting set bits means counting how many bits of a number are 1. The compiler gives a ready function for it (popcount = population count):
-
-Use the built-in function `__builtin_popcount(x);`.
-
-The simplest manual way is to look at the last bit, count it, and shift right:
-
-```cpp
-cnt = 0;
-while(n) {
-    if(n & 1) {
-        cnt++;
-    }
-    n = n >> 1;
-}
-```
-
-This does not work on negative numbers.
-
-Why? For a negative `int`, `>>` keeps pushing the sign bit 1 in from the left, so n never becomes 0 and the loop never ends.
-
-The same idea written as recursion (in short form; it needs types to compile):
-
-```cpp
-count (n){
-    if(n==0)
-        return 0;
-    return count(n/2)
-        + (n&1);
-}
-```
-
-Note: it needs types (`int count(int n)`). It is also wrong for negative numbers: `count(-1)` gives 1 (n/2 rounds towards 0), but the real answer is 32.
-
-For negative numbers use `__builtin_popcount()`. Another way is to remove the lowest set bit again and again, and count the removals:
-
-```cpp
-int count2 (int n){
-    if (n==0) return 0;
-    return count2 (n & (n-1)) + 1;
-}
-```
-
-This works for negative numbers as well.
-
-Note: for `INT_MIN`, `n-1` overflows. Use `unsigned` to be safe.
-
-The trick is the expression n & (n-1). The figure shows it for x = 3, 12 and 16 (each x above its x-1, then the AND):
-
-![x AND x-1 for 3, 12, 16](../../../assets/notes/1-7-bits/fig09_n_and_n_minus_1.png)
-
-*In x-1 the lowest 1 becomes 0 and the zeros below it become 1. The AND then kills that lowest 1.*
-
-The expression n & (n-1) flips the first set bit. Precisely, it turns **off** the lowest set bit. So count2 counts how many times we can remove a bit before n becomes 0. T.C. = $O(\text{the number of set bits})$.
-
-Why it works: subtracting 1 from n borrows from the lowest set bit. That bit becomes 0 and every zero below it becomes 1. Bits above it do not change. So AND of n and n-1 keeps the upper bits and clears the rest.
-
-Dry run, n = 12 = `1100`: 12 & 11 = `1100` & `1011` = `1000` (count 1). Then 8 & 7 = `1000` & `0111` = 0 (count 2). Answer 2, in 2 steps instead of 4 shifts. The cost depends on the number of set bits, so a number such as $2^{30}$ (one set bit) takes 1 step, while the shift loop takes 31.
-
-Use `__builtin_popcountll()` for long long integers.
-
-Summary of the ways to count set bits:
-
-| way | T.C. | negative numbers |
-|---|---|---|
-| shift loop | $O(\text{bits})$ | infinite loop |
-| recursion n/2 | $O(\text{bits})$ | wrong |
-| n & (n-1) | $O(\text{set bits})$ | works |
-| builtin | $O(1)$ | works |
-
-Why part 2 of Theorem 1.7.1 holds (the first half is the borrow argument above): let $2^k$ be the lowest set bit of $x > 0$. Then $x - 1$ equals $x$ at every bit above $k$, has 0 at bit $k$, and has 1s below $k$ (where $x$ has 0s). So $x \,\&\, (x - 1)$ keeps the bits above $k$ and clears the rest. A power of two has one set bit, so it becomes 0. Any other $x > 0$ has a higher set bit, which stays, so the result is not 0. Dry run: $16 \,\&\, 15 = 0$ (power of two), $12 \,\&\, 11 = 8 \ne 0$. For $1 = 2^0$ the test also gives 0, so mathematically 1 is a power of two. His `is_pow_of_two` below returns false for 1 because of `n >= 2`; that is his convention, so check $n = 1$ yourself if it must count.
-
-## Bit application
-
-Now the first bit application problem.
-
-Question: given the array arr = [3, 2, 7, 1], find the sum of the AND of every subarray.
-
-A question about a sum over all subarrays is a job for the contribution technique.
-
-Contribution technique: do not compute each subarray's AND. Instead ask "how much does each small piece add to the final answer?". Here the small piece is one bit position. The answer is a sum over bit positions of (number of subarrays whose AND has that bit) times $2^{bit}$, because every number is a sum of powers of two.
-
-There are two ways to use the contribution technique: the atomic item and the extending end. Both can solve this problem. In the extending end way, the pivot is the position we fix while counting.
-
-Brute force: take all subarrays and AND each one. With a running AND this is $O(n^2)$. For $n = 10^5$ that is about $5 \cdot 10^9$ steps. Better: use the contribution technique, T.C. = $O(32 n) = 3.2 \cdot 10^6$ steps.
-
-### Atomic item contribution
-
-The first way is the atomic item: treat one bit position as one small item. Write numbers in binary, one row per bit position (MSB on top, LSB at bottom).
-
-![bits of 3, 2, 7, 1 row by row](../../../assets/notes/1-7-bits/fig10_bit_columns.png)
-
-*Each column is one number, and each row is one bit position.*
-
-Take the top row (bit 2). The bits of 3, 2 and 7 in this row only combine with each other, so each row can be solved alone. (R[2] is the row of bit 2.) These bits only ever combine with the bits in their own row. A bit position is 1 in AND of a subarray only if **all** elements of that subarray have 1 there.
-
-For each row we ask: how many subarrays will have 1 bit at their respective position? A subarray has a 1 there only if it lies fully inside a run of 1s. Count them row by row:
-
-- Row `0 0 1 0`: only one subarray has a 1 at this bit position.
-- Row `1 1 1 0`: 6 subarrays.
-- Row `1 0 1 1`: 4 subarrays.
-
-Each row counts subarrays, and a 1 in bit k is worth $2^k$. So the total is $1 \times 2^2 + 6 \times 2^1 + 4 \times 2^0 = 4 + 12 + 4 = 20$.
-
-![runs of ones per bit row and the sum 20](../../../assets/notes/1-7-bits/fig11_runs_per_bit.png)
-
-*For each run of ones, count the subarrays inside it and multiply by $2^{\text{bit}}$.*
-
-Another example, arr = [1, 3, 2]. Its bit rows (bit 1 on top, bit 0 below) are:
-
-| | 1 | 3 | 2 |
-|---|---|---|---|
-| bit 1 | 0 | 1 | 1 |
-| bit 0 | 1 | 1 | 0 |
-
-To see that the method is right, write the AND of every subarray and add them: the ANDs are 1, 3, 2, 1 & 3 = 1, 3 & 2 = 2 and 1 & 3 & 2 = 0.
-
-So the sum is 1 + 3 + 2 + 1 + 2 + 0 = 9.
-
-In powers of two this is $2^0 + (2^0 + 2^1) + 2^1 + 2^0 + 2^1 + 0$.
-
-Note: the six subarrays are [1], [3], [2], [1,3], [3,2], [1,3,2] with ANDs 1, 3, 2, 1, 2, 0.
-
-![all six subarray ANDs of 1, 3, 2](../../../assets/notes/1-7-bits/fig12_all_subarray_ands.png)
-
-*The sum is 9.*
-
-In this sum we are counting how many $2^0$'s, $2^1$'s, $2^2$'s ... there are. That is the same as counting, for each bit position, the number of subarrays whose AND has a 1 there.
-
-Put the bits of the six ANDs in one table (one row per subarray), as in the figure below:
-
-![bit table of the six ANDs, three 1s in each column](../../../assets/notes/1-7-bits/fig13_bit_tally_of_ands.png)
-
-*There are 3 ones in each column.*
-
-Hence we are calculating the positional values using the bits and the powers of 2: $3 \times 2^1 + 3 \times 2^0 = 6 + 3 = 9$.
-
-Now, the question boils down to finding the number of subarrays with the bit 1 at a given position. A run of consecutive 1s gives subarrays, and a 0 breaks the run. For the row `1 1 1 0`, the run of three 1s gives 4C2 subarrays. The row `1 0 1 1` has two runs, of lengths 1 and 2, so it gives 2C2 + 3C2 subarrays.
-
-Observation: a run of L ones has $\frac{L(L+1)}{2}$ subarrays (choose start and end, or pick 2 cut points out of L+1 gaps = (L+1)C2). So a run of 3 gives 4C2 = 6, a run of 1 gives 2C2 = 1, and a run of 2 gives 3C2 = 3.
-
-Code (atomic item). `cnt_subarrays_with_1` counts exactly this for one bit row; `solve` loops over all 32 bits:
-
-```cpp
-// Fabricator/BitManipulation/BitContributionTechnique-AtomicItem.cpp
-long long cnt_subarrays_with_1(vector<int> &temp){
-    long long cnt = 0;
-    long long curr = 0;
-    for(int i=0; i<temp.size(); i++){
-        if(temp[i] == 1){
-            curr++;
-        }
-        else{
-            cnt += ((curr + 1ll) * curr) / 2ll;
-            curr = 0;
-        }
-    }
-
-    cnt += ((curr + 1ll) * curr) / 2ll;
-
-    return cnt; 
-}
-
-void solve() {
-    long long n;
-    cin>>n;
-
-    vector<long long> arr(n);
-    for(auto &ele: arr) cin>>ele;
-
-    long long ans = 0;
-    for(int bit=0; bit<32; bit++){
-        vector<int> temp;
-        for(long long i=0; i<n; i++){
-            temp.push_back((arr[i] >> bit) & 1);
-        }
-
-        long long cnt_subarrays = cnt_subarrays_with_1(temp);
-
-        ans += cnt_subarrays * (1 << bit);
-    }
-
-    cout<<ans<<endl;
-}
-```
-
-The code gives 20 for `3 2 7 1` and 9 for `1 3 2`. T.C. = $O(32 n)$, memory $O(n)$.
-
-Note: `cnt_subarrays * (1 << bit)` is an int shift, and bit goes up to 31. Use `1ll << bit` to be safe.
-
-Size check: there can be about $5 \cdot 10^9$ subarrays, so the counts need `long long`. If every value is at most $10^9$, the answer is at most $5 \cdot 10^9 \times 10^9 = 5 \cdot 10^{18}$, which fits in `long long` (limit about $9.2 \cdot 10^{18}$). If values could reach $2^{31}-1$, the answer could reach about $10^{19}$, which does not fit, so the problem must keep the values smaller.
-
-### ORs and XORs
-
-What if the question asks for ORs? Take one bit row of 1 0 0 1. All 10 subarrays are drawn in the figure below. The subarrays made only of the two zeros are the ones whose OR bit is 0.
-
-The number of subarrays with OR bit 1 is the total minus the number of subarrays made only of zeros: 5C2 - 3C2. We need to change only the subarray counting.
-
-In the notes this is written as (5x4)/2 - (3x2)/2 = 8 - 3 = 7.
-
-Note: (5x4)/2 = 10, not 8. So 10 - 3 = 7. The answer 7 is right.
-
-Think about it this way: the OR bit is 0 only when the whole subarray is zeros. So the number of subarrays with OR bit 1 is the total minus the number of subarrays made only of 0s. Only the counting changes. The rest stays the same.
-
-![all 10 subarrays of 1 0 0 1 and their OR bit](../../../assets/notes/1-7-bits/fig14_or_counting.png)
-
-*There are 10 subarrays in total. 3 are all zeros (red), and 7 have OR bit 1.*
-
-As code, the OR sum reuses his `cnt_subarrays_with_1` from above. For each bit we mark the positions where the bit is 0, count the subarrays made only of such positions, and subtract them from the total n(n+1)/2.
-
-```cpp
-/*
-Sum of the bitwise OR of every subarray.
-Per bit: a subarray has OR bit 1 unless it lies completely inside a run of zeros.
-Uses cnt_subarrays_with_1() from the AND solution above, on the flipped bits.
-*/
-// New function (not in his repo): it shows that for OR only the counting changes, using his helper.
-long long sum_of_subarray_or(const vector<long long> &arr){
-    long long n = arr.size();
-    long long total_subarrays = n * (n + 1) / 2;
-
-    long long ans = 0;
-    for(int bit = 0; bit < 32; bit++){
-        vector<int> zero_marks;                          // 1 where the bit is 0
-        for(long long i = 0; i < n; i++){
-            zero_marks.push_back(1 - ((arr[i] >> bit) & 1));
-        }
-
-        long long only_zero_subarrays = cnt_subarrays_with_1(zero_marks);
-        ans += (total_subarrays - only_zero_subarrays) * (1ll << bit);
-    }
-
-    return ans;
-}
-```
-
-Compiled and run: `[3, 2, 7, 1]` gives 51. Check by hand: the ten subarray ORs are 3, 2, 7, 1, 3, 7, 7, 7, 7, 7 and they add up to 51. The row `1 0 0 1` gives 10 - 3 = 7 subarrays with OR bit 1, as in the figure. The function was also compared with brute force on 20000 random small arrays, and for $10^5$ copies of $10^9$ it gives 5000050000000000000, which fits in `long long`. Cost: $O(32 n)$ time and $O(n)$ memory for one bit row at a time. Mistake to avoid: `1 << bit` in the last line, which is an `int` shift; the function uses `1ll`.
-
-What about XORs? A bit of the XOR of a subarray is 1 when the subarray has an odd number of 1s there, so counting runs of 1s does not work. A different tool is needed: prefix xor. It uses three properties of XOR: `a ^ a = 0` (equal values cancel), `a ^ 0 = a`, and the order of the values does not matter.
-
-The idea is the prefix xor. `P[0] = 0` and `P[i+1] = P[i] ^ arr[i]`. Then the xor of arr[l..r] is `P[r+1] ^ P[l]` (the first l elements cancel out, because `a ^ a = 0`). So the sum of the xor of all subarrays is the sum of the xor of all pairs of P (n+1 values). That is the last question of this note. For [1,5,7] the answer is 22.
-
-Dry run: P = [0, 1, 4, 3]. The six pairs give `0^1 = 1`, `0^4 = 4`, `0^3 = 3`, `1^4 = 5`, `1^3 = 2`, `4^3 = 7`, and 1+4+3+5+2+7 = 22. Direct check: the subarray xors are 1, 5, 7, 4, 2, 3, which also sum to 22.
-
-Why the cancelling works: `P[r+1]` is `arr[0] ^ ... ^ arr[r]` and `P[l]` is `arr[0] ^ ... ^ arr[l-1]`. In `P[r+1] ^ P[l]` every element before index l appears twice, so it cancels, and only arr[l..r] is left. The pair sum over P is then solved bit by bit, exactly as in the last question of this note, so the cost is $O(32 (n+1))$ with $O(n)$ memory for P.
-
-As code, the pair sum is done bit by bit on the prefix array, exactly like the last question of this note (zeros times ones times $2^{bit}$).
-
-```cpp
-/*
-Sum of the XOR of every subarray.
-With prefix xor P (P[0] = 0, P[i+1] = P[i] ^ arr[i]), the xor of arr[l..r] is P[r+1] ^ P[l].
-So the answer is the sum of xor over all pairs of the n+1 prefix values.
-*/
-// New function (not in his repo): his pair-xor code reads input inside solve(), so this version takes the array as a parameter.
-long long sum_of_subarray_xor(const vector<long long> &arr){
-    vector<long long> prefix(1, 0);
-    for(long long x : arr) prefix.push_back(prefix.back() ^ x);
-
-    long long m = prefix.size();
-    long long ans = 0;
-    for(int bit = 0; bit < 32; bit++){
-        long long ones = 0;
-        for(long long i = 0; i < m; i++) ones += (prefix[i] >> bit) & 1;
-        long long zeros = m - ones;
-        ans += ones * zeros * (1ll << bit);       // pairs with different bits, each worth 2^bit
-    }
-
-    return ans;
-}
-```
-
-Compiled and run: `[1, 5, 7]` gives 22 and `[3, 2, 7, 1]` gives 42 (direct check: the ten subarray xors are 3, 1, 6, 7, 2, 5, 4, 7, 6, 1, which add up to 42). The function was compared with brute force on 20000 random small arrays. Cost: $O(32 n)$ time and $O(n)$ memory for the prefix array. Mistake to avoid: forgetting P[0] = 0, which loses every subarray that starts at index 0.
-
-#### XOR identities (Theorem 1.7.2)
-
-Start with numbers. In $(4, 7, 4, 2, 7)$ every value except 2 appears twice. The two 4s cancel, the two 7s cancel, so the XOR of the whole list is 2.
-
-**Theorem 1.7.2 (XOR identities).** For integers $x, y, z \ge 0$:
-
-1. $x \oplus y = y \oplus x$ and $(x \oplus y) \oplus z = x \oplus (y \oplus z)$. So a XOR of many values does not depend on order or grouping.
-2. $x \oplus 0 = x$ and $x \oplus x = 0$.
-3. $x \oplus y = z$ exactly when $x = y \oplus z$.
-4. The XOR of a list equals the XOR of the values that appear in it an odd number of times.
-
-In plain words: the XOR of several numbers is the same in any order, XOR with 0 changes nothing, and a number XOR itself is 0. So every value that appears twice cancels.
-
-Another instance: the XOR $0 \oplus 1 \oplus \dots \oplus n$ is $n$, $1$, $n + 1$ or $0$ when $n \bmod 4$ is $0$, $1$, $2$ or $3$. Check: $n = 4, 5, 6, 7$ give $4, 1, 7, 0$. Reason: four consecutive numbers $4m, \dots, 4m+3$ have XOR 0, because the higher bits appear four times and the last two bits $00, 01, 10, 11$ XOR to 0. Only the leftover numbers matter: $4m \oplus (4m+1) = 1$, and $1 \oplus (4m+2) = 4m + 3$.
-
-Why it works:
-1. Each statement is about one bit at a time. Bit $b$ of a XOR of several values is 1 exactly when an odd number of them have bit $b$ set. That is the sum of their bits modulo 2.
-2. Sums modulo 2 do not depend on order or grouping. This gives part 1.
-3. Adding 0 changes nothing, and $x_b + x_b = 2 x_b$ is even. This gives part 2.
-4. For part 3, XOR both sides of $x \oplus y = z$ with $y$. By parts 1 and 2, $x \oplus y \oplus y = x \oplus 0 = x$, so $x = z \oplus y$. The way back is the same step.
-5. For part 4, reorder the list (part 1) so that equal values stand together. Each pair gives 0 (part 2), and 0 changes nothing.
-
-This proof needs: (1) the values are combined with XOR only. AND and OR have no inverse: from $x \mid y$ and $y$ you cannot recover $x$. (2) For signed types, negative values have the top bit set. The identities still hold bit by bit, but sums and comparisons of such values need care, so use non-negative or `unsigned` values when bits are the point.
+:::note[This proof needs]
+1. $P_0 = 0$ is part of the prefix list; forgetting it loses every subarray that starts at position 1.
+2. The condition is on the XOR of the subarray, equal to a fixed $k$. For "XOR at most $k$", prefix values have no order that helps; that needs the bit tree of topic 6.3.
+3. The count can reach $n(n+1)/2$: `long long`.
+:::
 
 <TheoremCode unit="1.7/thm-2" />
 
-**XOR of a range of integers.** To get $L \oplus (L+1) \oplus \dots \oplus R$ with $R$ up to $10^{18}$, use the period-4 pattern. The XOR of $0..R$ is the XOR of $0..L-1$ followed by the wanted range. XOR with the first part cancels it (part 2), so the answer is `xorUpTo(R) ^ xorUpTo(L-1)`.
+Prefix XOR values stay below $2^{30}$ when the inputs do, so when the values are small (for example bitmasks of a few letters) an array indexed by value can replace the map. A related use: a string's letters have even counts in a substring exactly when the XOR of the bitmasks (bit $c$ for letter $c$) over the substring is 0, so "every letter an even number of times" is a pair of equal prefix masks.
 
-Dry run: $L = 2$, $R = 9$. `xorUpTo(9)` is 1 (as $9 \bmod 4 = 1$), `xorUpTo(1)` is 1, so the answer is $1 \oplus 1 = 0$. Direct check: $2 \oplus 3 \oplus \dots \oplus 9 = 0$. Cost: $O(1)$ per query. Alternative: bit $b$ of the answer is the parity of the number of integers in $[L, R]$ with bit $b$ set; it is longer, but it works for any per-bit count.
 
-#### Prefix XOR (Theorem 1.7.3)
+### 4.3 One bit at a time
 
-Start with numbers. For arr $= (1, 2, 3, 4)$ the prefix XOR is $P = (0, 1, 3, 0, 4)$. The XOR of `arr[1..2]` is $2 \oplus 3 = 1$, and $P[3] \oplus P[1] = 0 \oplus 1 = 1$.
+**Theorem 1.7.3 (per-bit contribution).** Let $a_1, \dots, a_n$ be non-negative and let $c_b$ be the number of them with bit $b$ set. Then:
+1. $\sum_{i < j} (a_i \oplus a_j) = \sum_b 2^b \, c_b (n - c_b)$.
+2. Writing $\binom{m}{2} = m(m-1)/2$ for the number of pairs among $m$ items, $\sum_{i < j} (a_i \,\&\, a_j) = \sum_b 2^b \binom{c_b}{2}$, and $\sum_{i < j} (a_i \mid a_j) = \sum_b 2^b \left(\binom{n}{2} - \binom{n - c_b}{2}\right)$.
+3. More generally, for any quantity that is a sum of $2^b$ times a condition on bit $b$ alone, the total over pairs, subarrays or subsets is the sum over $b$ of $2^b$ times the number of them that meet the condition at bit $b$.
 
-**Theorem 1.7.3 (prefix XOR).** Let `P` be the prefix XOR of `arr` (`n` values, 0-based as above). Then:
+:::tip[In plain words]
+When each bit of a result depends only on the same bit of the inputs, the total over many pairs is a sum over the bits of the bit's weight times how many pairs have that bit set, and that count needs only how many inputs have the bit.
+:::
 
-1. For $0 \le l \le r < n$, the XOR of `arr[l..r]` is $P[r+1] \oplus P[l]$.
-2. That XOR equals $k$ exactly when $P[l] = P[r+1] \oplus k$. So the number of subarrays with XOR $k$ is the number of pairs $i < j$ (with $0 \le i < j \le n$) such that $P[i] = P[j] \oplus k$. They are counted in one pass with a map from prefix values to counts, in $O(n \log n)$.
+**A tiny instance.** $a = (1, 2, 3)$. Bit 0 is set in 1 and 3 ($c_0 = 2$), bit 1 in 2 and 3 ($c_1 = 2$). The XOR sum is $1 \cdot 2 \cdot 1 + 2 \cdot 2 \cdot 1 = 6$; directly, $1 \oplus 2 + 1 \oplus 3 + 2 \oplus 3 = 3 + 2 + 1 = 6$.
 
-In plain words: the XOR of a range is the running XOR at its end combined with the running XOR just before its start, because the common part cancels.
+**Proof.**
+1. Write each term as $\sum_b 2^b t_b$, where $t_b$ is bit $b$ of the term; for a bitwise operator, $t_b$ depends only on the operands' bits $b$.
+2. Exchange the order of the two sums: the total is $\sum_b 2^b \cdot (\text{number of terms with } t_b = 1)$. This is part 3.
+3. For XOR, $t_b = 1$ when exactly one of the two numbers has bit $b$: $c_b (n - c_b)$ pairs.
+4. For AND, both have it: $\binom{c_b}{2}$ pairs.
+5. For OR, all pairs except those where neither has it: $\binom{n}{2} - \binom{n - c_b}{2}$. $\square$
 
-Why it works:
-1. $P[r+1] = P[l] \oplus (\text{arr}[l] \oplus \dots \oplus \text{arr}[r])$ by grouping (Theorem 1.7.2, part 1).
-2. XOR both sides with $P[l]$. Since $P[l] \oplus P[l] = 0$, the XOR of the range is $P[r+1] \oplus P[l]$. This is part 1.
-3. By part 3 of Theorem 1.7.2, $P[r+1] \oplus P[l] = k$ exactly when $P[l] = P[r+1] \oplus k$.
-4. Each subarray `arr[l..r]` matches exactly one pair $(i, j) = (l, r+1)$ with $0 \le i < j \le n$, and back.
-5. The counting is the same pass as counting subarrays with sum $k$ in topic 1.2 (Theorem 1.2.3), with $\oplus$ in place of $-$. For $j = 0, 1, \dots, n$: add the count of $P[j] \oplus k$ seen so far, then record $P[j]$.
-
-This proof needs: (1) $P[0] = 0$ is part of the prefix list; forgetting it loses every subarray that starts at index 0. (2) The condition is that the XOR equals a fixed $k$. For "XOR at most $k$" the prefix values have no order that helps, and that needs a different tool (a bit tree, covered in a later topic). (3) The count can reach $n(n+1)/2$, about $2 \cdot 10^{10}$ for $n = 2 \cdot 10^5$, so use `long long`.
+:::note[This proof needs]
+1. The operation acts on each bit separately (AND, OR, XOR, NOT, shifts by a fixed amount are fine). Addition is not bitwise: carries move between bits, so $\sum (a_i + a_j)$ is computed directly, not per bit.
+2. Each bit's count is computed from information about that bit only, such as how many numbers have it.
+3. The totals reach $2^{30} \cdot n^2 / 4 \approx 10^{19}$ for $n = 2 \cdot 10^5$: check the bound against `long long` ($9.2 \cdot 10^{18}$), or take the modulus the problem asks for (topic 0.4).
+:::
 
 <TheoremCode unit="1.7/thm-3" />
 
-Note: the unit above numbers positions from 1, so its `rangeXor(P, l, r)` is `P[r] ^ P[l-1]`. In the 0-based form of this lesson that is $P[r+1] \oplus P[l]$. It is the same idea.
 
-Dry run for counting with $k = 3$ on $(1, 2, 3, 4)$: `seen = {0:1}`. Read 1: $P = 1$, look up $1 \oplus 3 = 2$, none; record. Read 2: $P = 3$, look up $0$, found once, count 1 (subarray $[1, 2]$); record. Read 3: $P = 0$, look up $3$, found once, count 2 (subarray $[3]$); record. Read 4: $P = 4$, look up $7$, none. Answer 2, as in the output above. Cost: $O(n \log n)$ with a `map`, $O(n)$ memory. Alternative: an `unordered_map`, or a `vector<int>` of size $2^{20}$ indexed by the prefix value when the values are below $2^{20}$.
 
-Prefix XOR values stay below $2^{30}$ when the inputs do. So when the values are small, for example bitmasks of a few letters, an array indexed by the value can replace the map. A related use: a substring has every letter an even number of times exactly when the XOR of the letter masks (bit $c$ for letter $c$) over it is 0, that is, when two prefix masks are equal.
+### 4.4 Highest bit first
 
-### Extending end
+**Theorem 1.7.4 (the highest differing bit decides).** For integers $0 \le x, y < 2^B$ with $x \ne y$, let $b$ be the highest bit where they differ. Then $x > y$ exactly when $x_b = 1$. Consequently, among a set of candidates described bit by bit, the largest is found by deciding bits from $B - 1$ down to 0: set bit $b$ to 1 if some candidate agrees with the bits already decided and has bit $b$ equal to 1, otherwise set it to 0.
 
-The second way is extending end. Motivation: the atomic item method needs the whole array up front and works one bit at a time. Extending end instead scans left to right and keeps a small summary of all subarrays that end at the current position. This is the method to use when the question asks for something else about the AND values, such as how many distinct values there are.
+:::tip[In plain words]
+Of two different numbers the larger is the one with a 1 at the highest bit where they differ, because that bit is worth more than all the lower bits together. So a best value can be built from the top bit down, keeping each bit that some valid choice still allows.
+:::
 
-Extending end, the idea: look at one bit row. We check only the subarrays that end at one position, here the cell d (the cell e comes next).
+**A tiny instance.** The largest AND of two numbers from $(5, 6, 3)$, that is $101_2, 110_2, 011_2$. Bit 2: two numbers (5 and 6) have it, so it can be 1; keep only them. Bit 1: among 5 and 6 only 6 has it, so it is 0. Bit 0: only 5 has it, so it is 0. Answer $100_2 = 4 = 5 \,\&\, 6$.
 
-If d has the bit 0 at a position, then every subarray ending at d has the bit 0 at that position. If d has 1, the subarray can reach back as far as the previous 0 in that row. If the cell just before d is 0, only one subarray (the single cell d) has the bit 1. The figure below shows three bit rows ending at the last cell; the red 0s are the zeros that stop a run.
-
-For the row `0 1 0 1 1 1`, the last cell is 1 and the previous 0 is at index 2, so 3 subarrays (starting at index 3, 4 or 5) have the bit 1. Looking at the previous 0 gives 3.
-
-For the row `0 1 1 1 1 1`, the previous 0 is at index 0, so 5 subarrays have the bit 1. Again by looking at the previous zero.
-
-![counting subarrays ending at last cell using previous zero](../../../assets/notes/1-7-bits/fig15_extending_end.png)
-
-*If the end cell is 1, the count is (end index) - (index of the previous 0). Otherwise the count is 0.*
-
-Adding this over every end position of the row 1 1 1 0 gives 1 + 2 + 3 + 0 = 6 (the previous 0 is taken at index -1 when there is none). This is the same as the run formula 4C2 = 6.
-
-### Number of distinct AND values
-
-Now a question that the atomic item method cannot answer: how many different AND values are there? The claim: the number of distinct AND values (among subarrays ending at one position) is at most the number of bits plus one (33 for int): the starting value plus at most one change per bit. It is fewer when some bit never turns off.
-
-Intuition: fix the end position and grow the subarray to the left. AND can only turn bits off, never on. Each of the 32 bits can turn off at most once, so the AND value changes at most 32 times. Therefore at most 33 different values appear among the subarrays ending at one position. Across all n positions that is at most 33 n values to handle, not n(n+1)/2.
-
-The figure below shows 10 numbers in 4 bits (column = number, row = bit position). The AND is taken from each start position up to index 9. A vertical dashed line marks where the AND value changes.
-
-All the starts inside one range give the same AND value, because a bit flips to 0 only at the boundary.
-
-![10 numbers in 4 bits, AND towards index 9 changes only at first zero of each bit](../../../assets/notes/1-7-bits/fig16_distinct_and_ranges.png)
-
-*The ranges of starts are 0-3, 4-6, 7-8 and 9, and their ANDs are 1, 5, 13 and 15.*
-
-Trace from index 9 moving left: the third row gets its first 0 at index 8, the top row at index 6, and the second row at index 3. The bottom row never has a 0. Each first 0 switches one bit off for all starts at or before it, so only 4 different values appear for 10 starts: 15 for start 9, 13 for starts 7 to 8, 5 for starts 4 to 6 and 1 for starts 0 to 3.
-
-Now, since the bits of the number can flip only 'bit size' many times while ANDing, only 'bit size' many distinct ANDed numbers are possible.
-
-Another example with the array 2 4 6 5 7. Each subarray ends at the last element 7, and the figure below shows how far back each one reaches:
-
-![array 2 4 6 5 7 with AND of subarrays ending at 7](../../../assets/notes/1-7-bits/fig17_ands_ending_at_7.png)
-
-*The ANDs of the subarrays ending at 7, as the start moves left, are 7, 5, 4, 4, 0.*
-
-- The AND 7 changes to 5 only after it sees a 0. Then it keeps the same value until it sees another 0.
-- The AND 5 changes to 4 only after it sees a 0.
-- The AND 4 stays 4 because there is no new zero.
-- The AND 4 changes to 0 when it sees the next zero.
-
-The change happens only at the first zero in every bit position.
-
-So the AND value 7 occurs once, 5 occurs once, 4 occurs twice and 0 occurs once.
-
-At any end point there can be at most 'bit size' + 1 different AND values (33 or 65).
-
-Now, 6 appears as the next element (extending). The tally for the subarrays ending at 7 is (AND value → how many): 0 → 1, 4 → 2, 5 → 1, 7 → 1. We AND each old value with 6: 0 & 6 = 0, 4 & 6 = 4 (twice), 5 & 6 = 4, 7 & 6 = 6, and the new single element gives 6 & 6 = 6. Then we merge equal values.
-
-Note: after the AND with 6, equal values merge. So the new tally = 0 → 1, 4 → 3, 6 → 2 (total 6 subarrays, the last 6 is the new single element [6]).
-
-![tally before and after appending 6](../../../assets/notes/1-7-bits/fig18_tally_append_6.png)
-
-*Equal values merge, so the table never grows beyond 'bit size' rows.*
-
-The tally gives the answer. In short: keep a map $\{\text{AND value} \to \text{count of subarrays ending here}\}$. For a new element x, AND every key with x, merge the equal keys, and add (x → 1). Sum `value * count` for the answer. T.C. = $O(n \cdot 32 \cdot \log 32)$.
-
-```cpp
-// Fabricator/BitManipulation/BitContributionTechnique-ExtendingEnd.cpp
-void solve() {
-    long long n;
-    cin>>n;
-
-    vector<long long> arr(n);
-    for(auto &ele: arr) cin>>ele;
-
-    map<long long, long long> last_and;
-    long long ans = 0;
-    for(int i=0; i<n; i++){
-        map<long long, long long> new_and;
-        for(auto v: last_and){
-            new_and[v.first & arr[i]] += v.second;
-        }
-
-        new_and[arr[i]]++;
-
-        for(auto v: new_and){
-            ans += v.first * v.second;
-        }
-
-        last_and = new_and;
-    }
-
-    cout<<ans<<endl;
-}
-```
-
-It gives the same outputs, 20 and 9, and it was also checked against brute force.
-
-Trace for [3, 2, 7, 1] (tally = AND value → number of subarrays ending here). After 3: $\{3:1\}$, value sum 3. After 2: 3&2 = 2 and the new [2], so $\{2:2\}$, sum 4. After 7: 2&7 = 2 (twice) and the new [7], so $\{2:2, 7:1\}$, sum 4 + 7 = 11. After 1: 2&1 = 0 (twice), 7&1 = 1 and the new [1], so $\{0:2, 1:2\}$, sum 2. Total 3 + 4 + 11 + 2 = 20, the same as the atomic item method.
-
-Cost: each tally has at most about 32 keys, so the work per element is about 32 map operations, $O(n \cdot 32 \cdot \log 32)$ in all, with $O(32)$ memory for the tally. A common mistake is to forget `new_and[arr[i]]++`: the subarray with only the new element must be added.
-
-Check the LeetCode problem [Bitwise ORs of Subarrays](https://leetcode.com/problems/bitwise-ors-of-subarrays/). The task is to count the distinct OR values. The same idea works with OR: when the subarray grows, a bit can only go from 0 to 1, and only once, so at most about 32 distinct values end at each position.
-
-```cpp
-// Fabricator/BitManipulation/BitwiseORsOfSubarrays.cpp
-/*
-https://leetcode.com/problems/bitwise-ors-of-subarrays/description/
-*/
-
-int subarrayBitwiseORs(vector<int>& arr) {
-    int n = arr.size();
-
-    set<long long> total_or;
-    set<long long> last_or;
-    long long ans = 0;
-    for(int i=0; i<n; i++){
-        set<long long> curr_or;
-        for(auto or_val: last_or){
-            curr_or.insert(arr[i] | or_val);
-        }
-
-        curr_or.insert(arr[i]);
-
-        for(auto or_val: curr_or){
-            total_or.insert(or_val);
-        }
-
-        last_or = move(curr_or);
-    }
-
-    return total_or.size();
-}
-
-void solve() {
-    int n;
-    cin>>n;
-    
-    vector<int> v(n);
-    for(auto &ele: v) cin>>ele;
-
-    cout<<subarrayBitwiseORs(v)<<endl;
-}
-```
-
-It gives 3 for `[1,1,2]` (the values are 1, 2, 3) and 6 for `[1,2,4]` (the values are 1, 2, 4, 3, 6, 7). Cost: $O(32 n \log 32)$ with sets, memory $O(32)$ for `last_or` and $O(\text{distinct values})$ for `total_or`.
-
-### Highest bit first
-
-Why the top bit decides: bit $b$ is worth more than all lower bits together. For example $8 = 1000_2$ is more than $7 = 111_2 = 4 + 2 + 1$. In general $2^b > 2^b - 1 = 2^{b-1} + \dots + 1$. So when a best value is wanted, decide it from the highest bit down.
-
-Start with numbers. Largest AND of a pair from $(5, 6, 3)$, that is $101_2, 110_2, 011_2$. Bit 2: two numbers (5 and 6) have it, so the answer can have it. Keep only those two. Bit 1: of 5 and 6 only 6 has it, so we cannot keep it (a pair needs two numbers). Bit 0: only 5 has it, so no. The answer is $100_2 = 4 = 5 \,\&\, 6$.
-
-**Theorem 1.7.4 (the highest differing bit decides).** For integers $0 \le x, y < 2^B$ with $x \ne y$, let $b$ be the highest bit where they differ. Then $x > y$ exactly when $x_b = 1$. So among candidates described bit by bit, the largest is found by deciding bits from $B-1$ down to 0: set bit $b$ to 1 if some candidate agrees with the bits decided so far and has bit $b$ equal to 1, otherwise set it to 0.
-
-Why it works:
+**Proof.**
 1. Above $b$ the two numbers agree, so $x - y = \sum_{j \le b} (x_j - y_j) 2^j$.
-2. If $x_b = 1$ and $y_b = 0$, this is at least $2^b - (2^b - 1) = 1 > 0$. The case $x_b = 0$ is the mirror image.
-3. For the greedy, suppose the bits above $b$ are already decided as in the largest candidate $m$.
-4. If some candidate with those bits has bit $b$ equal to 1, then $m_b = 1$, because otherwise that candidate would be larger than $m$ by step 2. If none has, then $m_b = 0$.
-5. By induction from the top bit, the decided bits are exactly those of $m$.
+2. If $x_b = 1$ and $y_b = 0$, this is $2^b + \sum_{j < b} (x_j - y_j) 2^j \ge 2^b - (2^b - 1) = 1 > 0$. The case $x_b = 0$ is symmetric.
+3. For the greedy: suppose the bits above $b$ are decided as in the largest candidate $m$.
+4. If some candidate agreeing with those bits has bit $b$ equal to 1, then $m_b = 1$, because otherwise that candidate would be larger than $m$ by the first part. If none has, $m_b = 0$.
+5. By induction from the top bit, the decided bits are those of $m$. $\square$
 
-This proof needs: (1) all candidates are non-negative and below the same $2^B$ ($B = 31$ for `int`, $B = 61$ for values up to $2 \cdot 10^{18}$). (2) At each bit you can test whether some candidate with the decided bits has that bit, usually by counting. (3) For the smallest value the same greedy puts 0 whenever possible.
+:::note[This proof needs]
+1. All candidates are compared as non-negative numbers below the same $2^B$; choose $B$ large enough (31 for `int`, 61 for values up to $2 \cdot 10^{18}$).
+2. At each bit you can decide whether some candidate with the decided prefix has that bit, usually by counting or by building the candidate.
+3. For the smallest value, the same greedy sets a bit to 0 whenever possible.
+:::
 
 <TheoremCode unit="1.7/thm-4" />
 
-How the code works: `ans` holds the decided bits. For bit $b$, `want = ans | (1 << b)`, and we count the values $x$ with `(x & want) == want`. If at least two values contain all of `want`, their AND contains it, so bit $b$ is kept. Dry run on $(5, 6, 3)$: bit 2, `want = 100`, values 5 and 6 contain it, so `ans = 4`. Bit 1, `want = 110`, only 6 contains it, so no. Bit 0, `want = 101`, only 5, so no. Answer 4. Cost: $O(30 n)$, memory $O(1)$. Alternative: once a bit is kept, keep only the values that contain `want`; the list shrinks and the answer is the same.
 
-## Question: index of the $k$-th 1
 
-Plan of this section: first the simple solution that builds the string (enough for small k), then why it fails for $k$ up to $10^9$, then binary search on the number plus a per-bit counting formula.
+### 4.5 Sums and bits
 
-Question:
+**Theorem 1.7.5 (sum identities).** For integers $a, b \ge 0$:
+1. $a + b = (a \oplus b) + 2 (a \,\&\, b)$, and $a \mid b = (a \oplus b) + (a \,\&\, b)$.
+2. $x \,\&\, (x - 1)$ is $x$ with its lowest set bit cleared, for $x > 0$. So $x > 0$ is a power of two exactly when $x \,\&\, (x - 1) = 0$.
+3. `x & -x` is the lowest set bit of $x > 0$, for the two's-complement integers that C++ uses.
 
-S is the binary representations of the numbers 0, 1, 2, 3, ... written one after another: S = 0 1 10 11 100 101 110 111 1000 ... (the numbers 0, 1, 2, 3, 4, 5, 6, 7, 8 give the pieces 0, 1, 10, 11, 100, 101, 110, 111, 1000).
+:::tip[In plain words]
+Adding two numbers gives their XOR plus twice the bits they have in common, because the common bits carry. This lets a sum and a XOR be turned back into the two numbers, and x & (x − 1) and x & −x work on the lowest set bit.
+:::
 
-We have an infinite sequence made of the binary representations of the natural numbers. Given q queries of the form '? k', find the index of the $k^{\text{th}}$ 1.
+**A tiny instance.** $a = 6 = 110_2$, $b = 3 = 011_2$. Then $a \oplus b = 101_2 = 5$ and $a \,\&\, b = 010_2 = 2$, and indeed $6 + 3 = 5 + 2 \cdot 2 = 9$ and $6 \mid 3 = 7 = 5 + 2$.
 
-Sample input and output (i/p = input, o/p = output). Here 1 is the number of queries q.
+**Proof.**
+1. For each bit, $a_j + b_j = (a_j \oplus b_j) + 2 (a_j \,\&\, b_j)$: check the four cases ($0+0$, $0+1$, $1+0$, $1+1 = 0+2$). Multiply by $2^j$ and sum over $j$.
+2. Similarly $a_j \mid b_j = (a_j \oplus b_j) + (a_j \,\&\, b_j)$ bit by bit, and at each bit at most one of the two terms is 1, so no carries arise.
+3. Part 2. Let $2^k$ be the lowest set bit. Then $x - 1$ has the same bits as $x$ above $k$, a 0 at $k$, and 1s below $k$, where $x$ has 0s. The AND keeps the bits above $k$ and clears the rest.
+4. A power of two has only one set bit, so it becomes 0; any other $x > 0$ keeps a higher bit.
+5. Part 3. In two's complement, $-x$ is $\sim x + 1$. The NOT turns the trailing 0s below $k$ into 1s and bit $k$ into 0; adding 1 carries through those 1s and stops at bit $k$.
+6. So $-x$ agrees with $x$ at bit $k$ and below and is opposite above it, and the AND leaves only bit $k$. $\square$
 
-```
-i/p :
-1
-? 10
-
-o/p :
-15
-```
-
-The index starts from 0, and k starts from 1.
-
-![string S, ones numbered, 10th one at index 15](../../../assets/notes/1-7-bits/fig19_sequence_s.png)
-
-*For S = 0 1 10 11 100 101 110 ..., the 10th one is at index 15.*
-
-Constraints (three cases):
-
-i) $q \le 10$ , $k \le 10^5$
-
-ii) $q \le 10^5$ , $k \le 10^5$
-
-iii) $q \le 10^5$ , $k \le 10^9$
-
-Except for 0, every number has at least one bit set. Therefore, for $k \le 10^5$ we need to go through the binary representations of at most $10^5$ numbers.
-
-Since $10^3$ is about $2^{10}$, $10^6$ is about $2^{20}$. So at most 20 bits are needed per number.
-
-The length of the string is at most $20 \times 10^5 = 2 \times 10^6$.
-
-These are upper bounds. A number up to $10^5$ has at most 17 bits, and about half of its bits are 1, so in practice about $1.5 \cdot 10^4$ numbers and a string of about $1.9 \cdot 10^5$ characters are enough to hold $10^5$ ones. The simple bound is already small enough.
-
-Hence, we can precompute the whole string s, also precompute all the positions of the 1s, and then answer each query in $O(1)$.
-
-T.C. = $O(k \times \log_2 k + q)$, because at most $\log_2 k$ bits are added for a number.
-
-Both the case $q \le 10$, $k \le 10^5$ and the case $q \le 10^5$, $k \le 10^5$ are solved by this solution.
-
-For $q \le 10^5$ and $k \le 10^9$ we cannot build the string s, because it would lead to TLE (time limit exceeded).
-
-The obvious candidate is binary search (B.S.). For finding the $k^{\text{th}}$ element we know binary search and backtracking. Only the T.C. of binary search matches the requirement.
-
-The check is: `check(x)` = (the number of 1s in [1......x]) $\ge k$.
-
-Binary search needs a monotone check: once x has at least k ones in front of it, every larger x also has. For k = 10 the 10th one lies in the number 7 (binary 111).
-
-We need to know this 7 so that we can count all the 1s and find the $k^{\text{th}}$ 1.
-
-The values of the check (the boolean predicate) for k = 10 are false for x = 0 to 6 and true for x = 7, 8, 9, ... as the figure below shows:
-
-![f(x) and predicate f(x) >= 10 for x = 0..9](../../../assets/notes/1-7-bits/fig20_predicate_k10.png)
-
-*The predicate is false up to 6 and true from 7. The first true value is 7.*
-
-Now, we change focus to the check function. Let f(n) be the total count of 1s in all numbers from 0 to n, that is, the number of 1s in [0......n].
-
-For example, f(5) = 7 and f(7) = 5+7 = 12.
-
-(f(7) is built from f(5) because the numbers 6 and 7 add 2 and 3 ones.)
-
-```
-0 - 0           f(7) = f(5) +
-1 - 1             6 - 2
-2 - 1             7 - 3
-3 - 2            -------
-4 - 1                5
-5 - 2
--------
-   7
-```
-
-That is, $f(x) = \sum_{i=0}^{x} (\text{the number of 1s in } i)$.
-
-The loop over all numbers is too slow for $10^9$, so count by columns. Write 0 to 6 in 3 bits and count the 1s in each column (bit position):
-
-In the contribution technique we count column by column.
-
-![numbers 0 to 6, ones per column](../../../assets/notes/1-7-bits/fig21_f6_columns.png)
-
-*Each column has 3 ones, so f(6) = 3 + 3 + 3 = 9.*
-
-Also, these columns are periodic at their position.
-
-- The $0^{\text{th}}$ position has 0 1 0 1 0 1 .... (it repeats "0 1").
-- The $1^{\text{st}}$ position has 0 0 1 1 0 0 1 1 .... (it repeats "0 0 1 1").
-- The $2^{\text{nd}}$ position has 0 0 0 0 1 1 1 1 0 0 0 0 1 1 1 1 .... (it repeats "0 0 0 0 1 1 1 1").
-
-So the $0^{\text{th}}$ position has period 2, the $1^{\text{st}}$ has period 4 and the $2^{\text{nd}}$ has period 8.
-
-For the $i^{\text{th}}$ position, the period is $2^{i+1}$. In one period, the first $2^i$ numbers have the bit 0 and the next $2^i$ numbers have the bit 1.
-
-![bit 0, 1, 2 columns for 0..15 with periods 2, 4, 8](../../../assets/notes/1-7-bits/fig22_periodic_bits.png)
-
-*One period is $2^i$ zeros followed by $2^i$ ones.*
-
-![period split into zeros and ones](../../../assets/notes/1-7-bits/fig23_period_split.png)
-
-*The first half of a period is zeros and the second half is ones.*
-
-For a number x, about $\lfloor x / 2^{i+1} \rfloor$ full patterns will occur. To be exact, we use total = x + 1, the count of the numbers 0 to x.
-
-So, to count the 1s, we count the complete periods in the range and then the partial period at the end.
-
-- total = x + 1
-- full = total / $2^{i+1}$, the number of complete periods
-- left = total % $(2^{i+1})$, the length of the partial period
-- full * $2^i$ is the number of 1s in the full periods
-- max(left - $2^i$, 0) is the number of 1s in the partial period
-
-So the total number of 1s in the $i^{\text{th}}$ bit is (full * $2^i$) + max(left - $2^i$, 0).
-
-Why max(.., 0)? In the partial period first $2^i$ numbers are zeros, so ones come only after that. If left $\le 2^i$ then no 1 at all.
-
-Example: x = 10, i = 1. total = 11, period = 4, full = 2, left = 3. ones = 2*2 + max(3-2, 0) = 5. Check: bit 1 is 1 for 2, 3, 6, 7 and 10, which is 5 numbers, so the formula is right.
-
-![bit 1 of numbers 0..10, formula gives 5](../../../assets/notes/1-7-bits/fig24_formula_example.png)
-
-*There are 2 full periods and a partial period with left = 3.*
-
-The number of 1s in all numbers from l to r is f(r) - f(l-1).
-
-Now, we know how we can find the integer containing the $k^{\text{th}}$ one.
-
-For example, for k = 10 we know that 7 is the integer where the $k^{\text{th}}$ 1 lies.
-
-We find f(6), which tells how many ones have already been counted. Here f(6) = 9.
-
-Since k = 10, we need only 1 one from 7.
-
-We simply generate the binary of 7 and pick the 1 at index 0 (the first 1).
-
-Now, we need to count the index of this 1 of 7 from the beginning of S. For that we need the length of S before 7. Numbers of the same length form groups, so the table lists the length (size) of each number:
-
-```
-Size  1   1   2   2   3    3    3    3    4     4
-bin   0   1   10  11  100  101  110  111  1000  1001
-num   0   1   2   3   4    5    6    7    8     9
-```
-
-Group by length. The number 0 is a special case (it writes one character). Each group is a range of numbers with the same length times the length:
-
-```
-0 - 0 - 1 }  consider special case
-1 - 1 → 1 x 1
-2 - 3 → 2 x 2
-4 - 7 → 3 x (4)
-8 - 15 → 4 x 8
-```
-
-(1 x (2-1)) + 2 x (4-2) + 3 x (8-4) + 4 x (9-8+1)
-
-![lengths of binary strings 0..9 grouped by size](../../../assets/notes/1-7-bits/fig25_length_groups.png)
-
-*Numbers of the same length form groups of size 1, 2, 4, 8, ...*
-
-Dry run for $k = 10$: $f(6) = 9$ &lt; 10 and $f(7) = 12 \ge 10$, so the number is 7. We need 1 one from 7, which is the first 1 of "111", at position 0. The length of S before 7 is 1 (for "0") + 1 + 4 + 9 = 15. So the answer is 15 + 0 = 15, which is correct.
-
-Code. `solve_via_precompute` is for $k \le 10^5$, `solve` is binary search for $k \le 10^9$. `count_of_ones` = $f(x)$, `total_index_till_x` = length of S till x.
-
-```cpp
-// Fabricator/BitManipulation/SearchInBitSequence.cpp
-string get_bit_str(int x){
-    string curr = "";
-    while(x > 0){
-        if(x & 1){
-            curr += "1";
-        }
-        else{
-            curr += "0";
-        }
-
-        x >>= 1;
-    }
-
-    if(curr == ""){
-        curr = "0";
-    }
-
-    reverse(curr.begin(), curr.end());
-
-    return curr;
-}
-
-// This works for q <= 10 and k <= 10^5
-// This works for q <= 10^5 and k <= 10^5
-void solve_via_precompute() {
-    string s = "";
-    int cnt_one = 0;
-    int curr_num = 0;
-
-    while(cnt_one < 100100){
-        string curr_bits = get_bit_str(curr_num);
-
-        int new_one = 0;
-        for(auto v: curr_bits){
-            if(v == '1'){
-                new_one++;
-            }
-        }
-
-        s += curr_bits;
-        cnt_one += new_one;
-        curr_num++;
-    }
-
-    vector<int> pos_one;
-    for(int i=0; i<s.length(); i++){
-        if(s[i] == '1'){
-            pos_one.push_back(i);
-        }
-    }
-
-    int q;
-    cin>>q;
-    while(q--){
-        int k;
-        cin>>k;
-
-        cout<<pos_one[k-1]<<endl;
-    }
-}
-
-long long count_of_ones(long long x){
-    long long res = 0;
-    long long total = x+1;
-
-    for(int i=0; i<32; i++){
-        long long two_pow_i = (1ll << (i+1));
-        long long full_period = total / two_pow_i;
-        long long partial_period = total % two_pow_i;
-
-        two_pow_i >>= 1;
-        res += (full_period * two_pow_i) + max(partial_period - two_pow_i, 0ll);
-    }
-
-    return res;
-}
-
-bool check(long long mid, int k){
-    return count_of_ones(mid) >= k;
-}
-
-long long binary_search(int k){
-    long long lo = 0, hi = k, ans = -1;
-    while(lo <= hi){
-        long long mid = lo + (hi - lo) / 2;
-        if(check(mid, k)){
-            ans = mid;
-            hi = mid - 1;
-        }
-        else{
-            lo = mid + 1;
-        }
-    }
-
-    return ans;
-}
-
-long long get_kth_one_in_num(long long num, long long k){
-    long long cnt = 0;
-    string s = get_bit_str(num);
-    for(long long i=0; i<s.size(); i++){
-        if(s[i] == '1'){
-            cnt++;
-        }
-
-        if(cnt == k){
-            return i;
-        }
-    }
-
-    return -1;
-}
-
-long long total_index_till_x(long long x){
-    long long len = 1;
-    long long num = 1;
-    long long ans = 0;
-
-    while(num <= x){
-        long long same_till = (num * 2) - 1;
-        if(same_till <= x){
-            ans += len * (same_till - num + 1);
-            num = same_till + 1;
-            len++;
-        }
-        else{
-            ans += len * (x - num + 1);
-
-            break;
-        }
-    }
-
-    return ans + 1;
-}
-
-void solve(){
-    int q;
-    cin>>q;
-
-    while(q--){
-        int k;
-        cin>>k;
-
-        long long kth_one = binary_search(k);
-        long long pos_in_kth_one = k - count_of_ones(kth_one - 1);
-
-        long long index = get_kth_one_in_num(kth_one, pos_in_kth_one);
-
-        cout<<total_index_till_x(kth_one - 1) + index<<endl;
-    }
-}
-```
-
-For $k = 10$ the answer is 15, and for $k = 10^9$ the answer is 1954175149. Both ways agree (checked for $k = 10$ and $k = 5$, with answers 15 and 6).
-
-Cost of the binary search version: about 30 search steps (since $\log_2 10^9 \approx 30$), each step calls `count_of_ones`, which loops over 32 bits. That is about 1000 operations per query, so $10^5$ queries cost about $10^8$ operations. The precompute version needs a string of length at most about $2 \cdot 10^6$ (about $1.9 \cdot 10^5$ in practice, as computed above), and it is used only for $k$ up to $10^5$. For $k = 10^9$ the answer is about $2 \cdot 10^9$, so the string would hold about $2 \cdot 10^9$ characters (about 2 GB), which is too much to build in time or memory.
-
-Note: B.S. starts with `hi = k`. This is fine because $f(k) \ge k$ for $k \ge 1$. Also use `long long` for index, $k = 10^9$ makes the index big.
-
-Mistakes to avoid: forgetting that the number 0 writes one character, "0" (zero ones), and forgetting that the index starts from 0 but k starts from 1.
-
-## Question: sum of all pair xor
-
-Question: given an array arr of size n, find $\sum_{i=1}^{n} \sum_{j=i+1}^{n} (A_i \oplus A_j)$, the sum of the xor of all pairs, with $n \le 10^5$.
-
-Brute force: take all pairs, which is $O(n^2)$ and too slow for $10^5$. There are $n(n-1)/2$, about $5 \cdot 10^9$, pairs, which is about 50 seconds at $10^8$ operations per second. The per-bit method below needs $32 \cdot 10^5 = 3.2 \cdot 10^6$ operations.
-
-In a bit expression, the result is a sum over the bits, and each bit is independent of the others. This means the xor of two numbers is the sum over bit positions of ($2^{\text{position}}$ when the two bits differ), so each bit position can be solved alone.
-
-Start with a simpler version where the numbers are just 0s and 1s. Take ten values:
-
-1 0 1 0 1 1 0 1 0 1
-
-The answer is 24.
-
-Count them: the number of 0s is 4 and the number of 1s is 6.
-
-The total number of valid pairs that give xor 1 is 6 x 4 = 24.
-
-All the other pairs, (0, 0) and (1, 1), give zero (hence they are meaningless). Each valid pair takes one 0 and one 1, so the number of valid pairs is the product of the two counts.
-
-In combination notation this is $\binom{\text{the number of 0s}}{1} \times \binom{\text{the number of 1s}}{1}$.
-
-![ten 0/1 values, 6 ones and 4 zeros](../../../assets/notes/1-7-bits/fig27_binary_pairs.png)
-
-*The xor is 1 only for (0, 1) pairs, so there are 4 x 6 = 24 of them.*
-
-Now apply this to each bit row of arr = 1, 5, 7 (the rows are the bit positions 2, 1, 0):
-
-- Bit 2: the row is [0 1 1], with 1 zero and 2 ones, so 2 x 1 = 2 valid pairs.
-- Bit 1: the row is [0 0 1], with 2 zeros and 1 one, so 2 x 1 = 2 valid pairs.
-- Bit 0: the row is [1 1 1], with 3 ones and 0 zeros, so 3 x 0 = 0 valid pairs.
-
-Now we add the bit position values: $2 \times 2^2 + 2 \times 2^1 + 2^0 \times 0 = 8 + 4 = 12$.
-
-![bit rows of 1, 5, 7 with valid pairs and 12](../../../assets/notes/1-7-bits/fig26_pair_xor_bits.png)
-
-*The sum is 8 + 4 + 0 = 12. Check: `1^5` + `1^7` + `5^7` = 4 + 6 + 2 = 12.*
-
-T.C. = $O(32 n)$, extra memory $O(1)$ besides the array.
-
-```cpp
-// Fabricator/BitManipulation/PairwiseSumOfXor.cpp
-void solve() {
-    int n;
-    cin>>n;
-
-    vector<int> arr(n);
-    for(auto &ele: arr) cin>>ele;
-
-    long long ans = 0;
-
-    for(int bit_pos=0; bit_pos<32; bit_pos++){
-        long long cnt_zero = 0;
-        long long cnt_one = 0;
-        for(int i=0; i<n; i++){
-            if(arr[i] & (1 << bit_pos)){
-                cnt_one++;
-            }
-            else{
-                cnt_zero++;
-            }
-        }
-        
-        long long valid_pairs = cnt_one * cnt_zero;
-        ans += valid_pairs * (1 << bit_pos);
-    }
-
-    cout<<ans<<endl;
-}
-```
-
-For `1 5 7` the output is 12.
-
-Note: if numbers use all 32 bits, write `1ll << bit_pos` at the last line.
-
-Size check: one bit can give up to $(5 \cdot 10^4)^2 = 2.5 \cdot 10^9$ valid pairs, which is above the `int` limit of about $2.1 \cdot 10^9$. That is why the counts are `long long`.
-
-### Per-bit sums over pairs (Theorem 1.7.5)
-
-Start with numbers. For $a = (1, 2, 3)$, bit 0 is set in 1 and 3, so $c_0 = 2$. Bit 1 is set in 2 and 3, so $c_1 = 2$. The XOR sum is $1 \cdot 2 \cdot 1 + 2 \cdot 2 \cdot 1 = 6$. Direct check: $1 \oplus 2 + 1 \oplus 3 + 2 \oplus 3 = 3 + 2 + 1 = 6$.
-
-**Theorem 1.7.5 (per-bit contribution).** Let $a_1, \dots, a_n \ge 0$ and let $c_b$ be the number of them with bit $b$ set. Then:
-
-1. $\sum_{i < j} (a_i \oplus a_j) = \sum_b 2^b \, c_b (n - c_b)$.
-2. $\sum_{i < j} (a_i \,\&\, a_j) = \sum_b 2^b \binom{c_b}{2}$ and $\sum_{i < j} (a_i \mid a_j) = \sum_b 2^b \left( \binom{n}{2} - \binom{n - c_b}{2} \right)$. Here $\binom{m}{2} = m(m-1)/2$ is the number of pairs among $m$ items.
-3. In general, for any quantity that is a sum of $2^b$ times a condition on bit $b$ alone, the total over pairs, subarrays or subsets is the sum over $b$ of $2^b$ times the number of them that meet the condition at bit $b$.
-
-In plain words: when each bit of the result depends only on the same bit of the inputs, the total is a sum over bits of the bit's weight times how many pairs have that bit set. That count needs only how many inputs have the bit.
-
-Why it works:
-1. Write each term as $\sum_b 2^b t_b$ where $t_b$ is bit $b$ of the term. For a bit operator, $t_b$ depends only on bit $b$ of the operands.
-2. Exchange the two sums. The total is $\sum_b 2^b \cdot (\text{number of terms with } t_b = 1)$. This is part 3.
-3. For XOR, $t_b = 1$ when exactly one number has bit $b$: $c_b (n - c_b)$ pairs.
-4. For AND, both have it: $\binom{c_b}{2}$ pairs.
-5. For OR, every pair except those where neither has it: $\binom{n}{2} - \binom{n - c_b}{2}$ pairs.
-
-This proof needs: (1) the operation acts on each bit separately (AND, OR, XOR and NOT are fine). Addition is not: carries move between bits, so $\sum (a_i + a_j)$ is not computed per bit. It is simply $(n-1) \sum a_i$. (2) Each bit's count comes from information about that bit only, such as how many numbers have it. (3) The totals can be huge: $2^{30} n^2 / 4 \approx 10^{19}$ for $n = 2 \cdot 10^5$, which is above the `long long` limit $9.2 \cdot 10^{18}$. Check the bound, or take the modulus the problem asks for. For $n \le 10^5$ the total is at most about $2.7 \cdot 10^{18}$, which fits.
+:::note[This proof needs]
+1. Part 1 holds for every pair of non-negative integers; to recover $a$ and $b$ from $s = a + b$ and $x = a \oplus b$, the carries $(s - x)/2$ must be a non-negative integer with no bit in common with $x$.
+2. Part 3 uses the signed type of $x$ (or unsigned negation); for `long long` values write `x & -x` with `x` a `long long`, not an `int`.
+:::
 
 <TheoremCode unit="1.7/thm-5" />
 
-Dry run for AND on $(1, 2, 3)$: $c_0 = c_1 = 2$, $\binom{2}{2} = 1$, so the sum is $1 + 2 = 3$; direct: $0 + 1 + 2 = 3$. For OR: $\binom{3}{2} - \binom{1}{2} = 3$ at each bit, so $3 + 6 = 9$; direct: $3 + 3 + 3 = 9$. Alternative to re-reading the array for every bit: count all bits in one pass into an array `c[30]` (`c[b] += (x >> b) & 1`), then apply the formulas; the array of values is not needed afterwards.
 
-## Question: sum of all subarray xor
 
-Question: given an array arr of size n, find the sum of the XOR of every subarray, with $n \le 10^5$ and $0 \le a_i < 2^{30}$.
-
-Example: arr = [1, 2, 3]. The six subarrays are [1], [2], [3], [1, 2], [2, 3], [1, 2, 3], with XORs 1, 2, 3, 3, 1, 0. The sum is 10.
-
-Brute force: for each start keep a running XOR and add it at every end. This is $O(n^2)$, about $5 \cdot 10^9$ steps for $n = 10^5$, which is about 50 seconds at $10^8$ operations per second. Too slow.
-
-Better: the XOR of a subarray is $P[r+1] \oplus P[l]$ (Theorem 1.7.3). So every subarray is one pair of prefix values, and every pair of different positions among the $n + 1$ prefix values is one subarray. The sum over all subarrays is therefore the sum of pair XORs over the prefix values, which is the question of the last section with $n + 1$ values. Per bit: $2^b \cdot d_b \cdot (n + 1 - d_b)$, where $d_b$ is the number of prefix values with bit $b$ set.
-
-Dry run on [1, 2, 3]: the prefix values are 0, 1, 3, 0. Bit 0 is set in 1 and 3, so $d_0 = 2$ and the pairs that differ at bit 0 number $2 \cdot 2 = 4$, worth $4 \cdot 1 = 4$. Bit 1 is set only in 3, so $d_1 = 1$ and there are $1 \cdot 3 = 3$ pairs, worth $3 \cdot 2 = 6$. The sum is $4 + 6 = 10$, the same as the direct count.
-
-**Theorem 1.7.6 (per-bit sums over subarrays and over two arrays).** Let $a_1, \dots, a_n \ge 0$, let $P_0 = 0$ and $P_k = a_1 \oplus \dots \oplus a_k$, and let $d_b$ be the number of the $n + 1$ values $P_0, \dots, P_n$ that have bit $b$ set.
-
-1. The sum of the XOR of all subarrays is $\sum_b 2^b \, d_b (n + 1 - d_b)$.
-2. Let $x_1, \dots, x_p$ and $y_1, \dots, y_q$ be two arrays, and let $e_b$ and $f_b$ be the numbers of values with bit $b$ set in them. Then $\sum_{i, j} (x_i \,\&\, y_j) = \sum_b 2^b \, e_b f_b$, and the XOR of all $pq$ values $x_i \,\&\, y_j$ equals $(x_1 \oplus \dots \oplus x_p) \,\&\, (y_1 \oplus \dots \oplus y_q)$.
-
-In plain words: a subarray XOR is the XOR of two prefix values, so the sum over all subarrays is the pair sum of Theorem 1.7.5 on the prefix values. For two arrays, a pair gives a 1 at a bit only when both numbers have it. When the total is a XOR, only the parity of that count matters, and the parity of a product is odd only when both counts are odd.
-
-Small example first. For $a = (1, 2, 3)$ the prefix values are 0, 1, 3, 0, and part 1 gives $2^0 \cdot 2 \cdot 2 + 2^1 \cdot 1 \cdot 3 = 10$ (the dry run above). For the arrays $x = (3, 1)$ and $y = (2, 3)$ the four ANDs are $3 \,\&\, 2 = 2$, $3 \,\&\, 3 = 3$, $1 \,\&\, 2 = 0$ and $1 \,\&\, 3 = 1$. Their sum is 6 and their XOR is $2 \oplus 3 \oplus 0 \oplus 1 = 0$. The formulas give $2^0 \cdot 2 \cdot 1 + 2^1 \cdot 1 \cdot 2 = 6$, and $(3 \oplus 1) \,\&\, (2 \oplus 3) = 2 \,\&\, 1 = 0$.
-
-Why it works:
-1. A subarray $a_{l+1} \dots a_r$ with $0 \le l < r \le n$ has XOR $P_l \oplus P_r$ (Theorem 1.7.3).
-2. Each pair of different positions $l < r$ among $P_0, \dots, P_n$ is exactly one subarray. So the sum of all subarray XORs is the sum of $P_l \oplus P_r$ over all pairs of the $n + 1$ values.
-3. Theorem 1.7.5, part 1, applied to these $n + 1$ values gives $\sum_b 2^b \, d_b (n + 1 - d_b)$. That is part 1.
-4. Part 2, the sum. Bit $b$ of $x_i \,\&\, y_j$ is 1 exactly when both numbers have bit $b$, so there are $e_b f_b$ such pairs. Weighting each by $2^b$ and adding over $b$ gives the sum.
-5. Part 2, the XOR. Bit $b$ of the XOR of many numbers is the parity of how many of them have bit $b$. So bit $b$ of the XOR of all the ANDs is the parity of $e_b f_b$.
-6. A product is odd exactly when both factors are odd. The count $e_b$ is odd exactly when bit $b$ of $x_1 \oplus \dots \oplus x_p$ is 1, and the same holds for $f_b$ and the $y$ values.
-7. So bit $b$ of the XOR of all ANDs is 1 exactly when bit $b$ of both total XORs is 1, which is bit $b$ of their AND. This is the last claim.
-
-This proof needs: (1) every term is a bitwise result (XOR, AND or OR) of the values, so each bit is counted on its own. A sum of $a_l + \dots + a_r$ over subarrays does not qualify, because addition carries; that one is a count of how often each element appears (topic 1.2). (2) For a subarray, the XOR must be the XOR of two prefix values, which holds because XOR cancels equal values. (3) The total can be large: with $n = 10^5$ and values below $2^{30}$ it is at most about $5.4 \cdot 10^{18}$, which fits in `long long`.
-
-<TheoremCode unit="1.7/thm-6" />
-
-The first two examples are steps 1 to 3 on $(1, 2, 3)$ and on $(5, 5, 5)$, where the prefix values are 0, 5, 0, 5 and only the pairs of different values count: $4 \cdot 1 + 4 \cdot 4 = 20$. The third is steps 4 to 7 on the arrays $(3, 1)$ and $(2, 3)$.
-
-Code (one pass, no prefix array). For each new prefix value, add for every bit how many earlier prefix values differ from it at that bit. `seen[b][v]` counts the earlier prefix values whose bit $b$ equals $v$. The empty prefix (value 0) is counted before the loop.
-
-<CodeSnippet unit="1.7/subarray-xor-sum" />
-
-Dry run on [1, 2, 3], showing only bits 0 and 1 (the other bits are 0 in every prefix, so they add nothing). Before the loop `seen[0][0] = seen[1][0] = 1`. Prefix 1 has bits (1, 0): bit 0 adds `seen[0][0] = 1`, bit 1 adds `seen[1][1] = 0`, so 1 is added (the subarray [1]). Prefix 3 has bits (1, 1): bit 0 adds `seen[0][0] = 1`, bit 1 adds `2 * seen[1][0] = 4`, so 5 is added (the subarrays ending at 2). Prefix 0 has bits (0, 0): bit 0 adds `seen[0][1] = 2`, bit 1 adds `2 * seen[1][1] = 2`, so 4 is added (the subarrays ending at 3). The total is $1 + 5 + 4 = 10$.
-
-Cost: T.C. $O(30 n)$, S.C. $O(30)$ besides the input. It matched the $O(n^2)$ brute force on 5000 random inputs.
-
-For two arrays the formulas of Theorem 1.7.6 are the whole solution; the function `xorOfAllAnds` in the theorem code is the answer to the LeetCode problem "Find XOR Sum of All Pairs Bitwise AND". The same per-bit view does not work for $x_i + y_j$: the carries make bit $b$ of the sum depend on the lower bits, so there only the values modulo $2^{b+1}$ matter (see the practice problem Two Sequences).
-
-## Some functions to remember
-
-The compiler gives ready functions for the most useful bit questions: the highest set bit, the count of set bits and the trailing zeros.
-
-i) The position of the most significant bit (MSB) is $\lfloor \log_2 n \rfloor$. This fails for $n = 0$.
-
-- GCC: `__lg(x)` or `31 - __builtin_clz(n)` for 32-bit numbers, and `__lg(n)` or `63 - __builtin_clzll(n)` for 64-bit numbers.
-- C++20: `std::bit_width(n) - 1`
-
-Note: for 64 bit use `__builtin_clzll`, plain `clz` looks only at 32 bits. `clz(0)` is undefined, so n = 0 fails here.
-
-ii) Counting set bits:
-
-- GCC: `__builtin_popcount(n)` and `__builtin_popcountll(n)`
-- C++20: `popcount(n)`
-
-iii) The least significant bit (LSB) position, which is the same as the number of trailing zeros:
-
-- GCC: `__builtin_ctz(n)` and `__builtin_ctzll(n)`. Both fail for n = 0.
-- C++20: `countr_zero(n)`
-
-The name `__builtin_clz` means count leading zeros, and `__builtin_ctz` means count trailing zeros.
-
-(C++20 ones are in `<bit>` header.)
-
-![44 as 8 bits: leading zeros, trailing zeros, msb index, popcount](../../../assets/notes/1-7-bits/fig28_builtins_example.png)
-
-*For x = 44 = 00101100, the popcount is 3, the msb index is 5 and the number of trailing zeros is 2.*
-
-For x = 44: `__builtin_popcount` = 3, `31 - __builtin_clz(44)` = 5 (same as `__lg(44)`), `__builtin_ctz` = 2, `44 & -44` = 4 (lowest set bit as a value). For $2^{40} + 2^3$: `popcountll` = 2, `63 - clzll` = 40, `ctzll` = 3.
-
-The version from his repository, with the zero case handled, answers these queries: the binary string, the MSB, the LSB, whether n is a power of two, the largest power of two dividing n, and the smallest power of two that is at least n.
-
-```cpp
-// Fabricator/BitManipulation/BitMagic2.cpp
-string num_to_bin_str(long long n){
-    string s = "";
-    for(int i=0; i<64; i++){
-        if(n & (1ll << i)){
-            s += "1";
-        }
-        else{
-            s += "0";
-        }
-    }
-
-    reverse(s.begin(), s.end());
-
-    return s;
-}
-
-int pos_lsb(long long n){
-    if (n == 0) return -1;
-    uint64_t u = static_cast<uint64_t>(n);
-    return __builtin_ctzll(u);
-}
-
-int pos_msb(long long n){
-    if (n == 0) return -1;
-    uint64_t u = static_cast<uint64_t>(n);
-    return 63 - __builtin_clzll(u);
-}
-
-bool is_pow_of_two(long long n){
-    return (n >= 2) && ((n & (n-1)) == 0);
-}
-
-long long kth_power_of_two_dividing(long long n){
-    if(n == 0) return -1ll;
-    uint64_t u = static_cast<uint64_t>(n);
-    return u & (~u + 1ULL);
-}
-
-unsigned long long kth_power_of_two_min(long long n){
-    if (n <= 1) return 2ULL;
-    if (n > (1LL << 62)) return 0;
-    uint64_t u = static_cast<uint64_t>(n);
-    return 1ULL << (64 - __builtin_clzll(u - 1));
-}
-
-void solve() {
-    long long n;
-    cin>>n;
-
-    string bin_org = num_to_bin_str(n);
-    int msb = pos_msb(n);
-    int lsb = pos_lsb(n);
-    int is_pow = is_pow_of_two(n);
-    long long kth_div = kth_power_of_two_dividing(n);
-    unsigned long long kth_min = kth_power_of_two_min(n);
-
-    cout<<bin_org<<endl;
-    cout<<msb<<endl;
-    cout<<lsb<<endl;
-    cout<<is_pow<<endl;
-    cout<<kth_div<<endl;
-    cout<<kth_min<<endl;
-}
-```
-
-For input `44`, the binary string ends with `...101100`, the msb is 5, the lsb is 2, it is not a power of two, the largest power of two dividing it is 4, and the smallest power of two that is at least 44 is 64. For input `64`, the msb is 6, the lsb is 6, it is a power of two, and both of the last two answers are 64.
-
-Note: `is_pow_of_two` returns false for 1 ($2^0$) because of `n >= 2`.
-
-Why part 3 of Theorem 1.7.1 holds: let $2^k$ be the lowest set bit of $x > 0$. In two's complement $-x = \sim x + 1$. The NOT turns the trailing zeros below $k$ into 1s and bit $k$ into 0. Adding 1 carries through all those 1s and stops at bit $k$, which becomes 1 again. So $-x$ agrees with $x$ at bit $k$ and below, and is the opposite of $x$ above $k$. The AND then leaves only bit $k$. Example: $x = 12 = 1100_2$, $-x = \ldots10100_2$, and $12 \,\&\, -12 = 100_2 = 4$.
-
-## Recognition cards
-
-A card names a kind of problem, the property that decides it, how to test the property, and the signals that kill it. Read the cards, then try them on the drill below.
+## 5. Recognition Cards
 
 <Cards topic="1.7" />
 
-## Templates
+## 6. Templates
 
 Five short functions, one for each theorem. The brute forces loop over every value, pair or subarray directly.
 
-### Rebuilding a and b from their sum and XOR (Theorem 1.7.1)
-
-<CodeSnippet unit="1.7/sum-and-xor" />
-
-**How it works.** By Theorem 1.7.1, $s = x + 2c$ with $c = a \,\&\, b$. So a solution needs $s \ge x$ and $s - x$ even, and then $c = (s - x)/2$. A bit cannot be both common to $a$ and $b$ and in exactly one of them, so also $c \,\&\, x = 0$. When all of this holds, $a = c$ and $b = c \mid x$ work: they share exactly the bits of $c$ and differ exactly at the bits of $x$. Every solution contains all bits of $c$ in $a$, so $a = c$ is the smallest.
-
-**Alternative formulation.** Decide $a$ and $b$ bit by bit from the lowest bit, tracking the carry: at each bit, the bits of $s$ and $x$ and the incoming carry force the two bits or show there is no solution. It is the same reasoning written as a loop over bits.
-### The XOR of a range of integers (Theorem 1.7.2)
+### The XOR of a range of integers (Theorem 1.7.1)
 
 <CodeSnippet unit="1.7/xor-range" />
 
-**How it works.** The XOR of $0, 1, \dots, n$ repeats with period 4: it is $n$, $1$, $n + 1$ or $0$ (Theorem 1.7.2). The XOR of $0, \dots, R$ is the XOR of $0, \dots, L - 1$ followed by the XOR of $L, \dots, R$. XOR-ing it with the first part cancels that part (Theorem 1.7.2, part 2), and what remains is the answer.
+**How it works.** The XOR of $0, 1, \dots, n$ repeats with period 4: it is $n$, $1$, $n + 1$ or $0$ (Section 4.1). The XOR of $0, \dots, R$ is the XOR of $0, \dots, L - 1$ followed by the XOR of $L, \dots, R$. XOR-ing it with the first part cancels that part (Theorem 1.7.1, part 2), and what remains is the answer.
 
-**Alternative formulation.** Compute the answer bit by bit: bit $b$ of the XOR is the parity of the number of integers in $[L, R]$ with bit $b$ set, which can be counted with a formula for each bit (Theorem 1.7.5). It is longer, but it works for any per-bit count, not only for XOR.
+**Alternative formulation.** Compute the answer bit by bit: bit $b$ of the XOR is the parity of the number of integers in $[L, R]$ with bit $b$ set, which can be counted with a formula for each bit (Theorem 1.7.3). It is longer, but it works for any per-bit count, not only for XOR.
 
-### Counting subarrays with XOR k (Theorem 1.7.3)
+### Counting subarrays with XOR k (Theorem 1.7.2)
 
 <CodeSnippet unit="1.7/subarray-xor" />
 
 **How it works.** The loop keeps `P`, the prefix XOR up to the current position $j$. The subarrays that end at $j$ and have XOR $k$ start just after the earlier prefixes $P_i$ with $P_i = P_j \oplus k$. The map counts the earlier prefixes by value, so their number is one lookup. Then $P_j$ is recorded for later positions. `seen[0] = 1` stands for $P_0 = 0$.
 
 **Alternative formulation.** With an `unordered_map` (topic 0.6), each lookup is $O(1)$ on average. When the values are below $2^{20}$, a `vector<int>` of size $2^{20}$ indexed by the prefix value is faster still.
+
+### Sums over all pairs, bit by bit (Theorem 1.7.3)
+
+<CodeSnippet unit="1.7/pair-sums" />
+
+**How it works.** For each bit $b$, `c` counts the values that have it. Of the $\binom{n}{2}$ pairs, $c (n - c)$ have exactly one value with bit $b$ (XOR), $\binom{c}{2}$ have both (AND), and all but the $\binom{n - c}{2}$ pairs with neither have at least one (OR). Each such pair adds $2^b$.
+
+**Alternative formulation.** Count all bits in one pass while reading, into an array `c[30]` (`c[b] += (x >> b) & 1` for every bit of every value), then apply the same formulas. The array of values is then not needed at all.
 
 ### The largest AND of a pair (Theorem 1.7.4)
 
@@ -1458,18 +238,17 @@ Five short functions, one for each theorem. The brute forces loop over every val
 
 **Alternative formulation.** Instead of counting over all values at every bit, keep only the values that contain `want` once a bit is kept; the list shrinks, and the result is the same.
 
-### Sums over all pairs, bit by bit (Theorem 1.7.5)
+### Rebuilding a and b from their sum and XOR (Theorem 1.7.5)
 
-<CodeSnippet unit="1.7/pair-sums" />
+<CodeSnippet unit="1.7/sum-and-xor" />
 
-**How it works.** For each bit $b$, `c` counts the values that have it. Of the $\binom{n}{2}$ pairs, $c (n - c)$ have exactly one value with bit $b$ (XOR), $\binom{c}{2}$ have both (AND), and all but the $\binom{n - c}{2}$ pairs with neither have at least one (OR). Each such pair adds $2^b$.
+**How it works.** By Theorem 1.7.5, $s = x + 2c$ with $c = a \,\&\, b$. So a solution needs $s \ge x$ and $s - x$ even, and then $c = (s - x)/2$. A bit cannot be both common to $a$ and $b$ and in exactly one of them, so also $c \,\&\, x = 0$. When all of this holds, $a = c$ and $b = c \mid x$ work: they share exactly the bits of $c$ and differ exactly at the bits of $x$. Every solution contains all bits of $c$ in $a$, so $a = c$ is the smallest.
 
-**Alternative formulation.** Count all bits in one pass while reading, into an array `c[30]` (`c[b] += (x >> b) & 1` for every bit of every value), then apply the same formulas. The array of values is then not needed at all.
+**Alternative formulation.** Decide $a$ and $b$ bit by bit from the lowest bit, tracking the carry: at each bit, the bits of $s$ and $x$ and the incoming carry force the two bits or show there is no solution. It is the same reasoning written as a loop over bits.
 
+## 7. Bug catalogue
 
-## Bug catalogue
-
-Bit bugs hide well: the program runs, and its answers are numbers of the right size. Each bug below was made by changing one line of a template from the Templates section. Seven of them were caught by comparing it with the brute force, and the input shown is the shortest failing input among the first 2000 random seeds. One was stopped by the compiler warnings before any test ran.
+Bit bugs hide well: the program runs, and its answers are numbers of the right size. Each bug below was made by changing one line of a template from Section 6. Seven of them were caught by `scripts/stress.sh`, and the input shown is the shortest failing input among the first 2000 random seeds. One was stopped by the compiler warnings before any test ran.
 
 ### Bug: subtracting one prefix too many
 
@@ -1483,7 +262,7 @@ Input: `1`, then the range `2 9`.
 
 Wrong output `2`, correct output `0`. `xorUpTo(L)` includes $L$ itself, so XOR-ing it out removes $L = 2$ from the range: the program returns $3 \oplus \dots \oplus 9 = 2$ instead of $2 \oplus 3 \oplus \dots \oplus 9 = 0$.
 
-**Fix:** the part to cancel is $0, \dots, L - 1$, exactly as with prefix sums: $P_r \oplus P_{l-1}$ (Theorem 1.7.3).
+**Fix:** the part to cancel is $0, \dots, L - 1$, exactly as with prefix sums: $P_r \oplus P_{l-1}$ (Theorem 1.7.2).
 
 ### Bug: the empty prefix is missing
 
@@ -1493,7 +272,7 @@ Input: `1 2`, then `2`.
 
 Wrong output `0`, correct output `1`. The only subarray, $(2)$, has XOR 2. It starts at position 1, so its pair of prefixes is $(P_0, P_1) = (0, 2)$, and $P_0 = 0$ was never recorded.
 
-**Fix:** record $P_0 = 0$ before the loop (Theorem 1.7.3, note 1).
+**Fix:** record $P_0 = 0$ before the loop (Theorem 1.7.2, note 1).
 
 ### Bug: recording the prefix before the lookup
 
@@ -1517,7 +296,7 @@ Input: `1`, then `3`.
 
 Wrong output `0 3 0`, correct output `0 0 0`. With one value there are no pairs, but $c^2 = 1$ counts the "pair" of the value with itself, at bits 0 and 1: $1 + 2 = 3$.
 
-**Fix:** the pairs $i < j$ among $c$ values are $\binom{c}{2} = c(c - 1)/2$ (Theorem 1.7.5, part 2). The XOR count $c(n - c)$ needs no such fix, because a value is never paired with itself there.
+**Fix:** the pairs $i < j$ among $c$ values are $\binom{c}{2} = c(c - 1)/2$ (Theorem 1.7.3, part 2). The XOR count $c(n - c)$ needs no such fix, because a value is never paired with itself there.
 
 ### Bug: missing parentheses around a bit test
 
@@ -1527,7 +306,7 @@ Template: the largest AND of a pair.
 if (x & want == want) c++;
 ```
 
-`==` binds more strongly than `&`, so this is `x & (want == want)`, that is, `x & 1`. With `-Wall -Wextra`, g++ warns twice ("suggest parentheses", "self-comparison always evaluates to true"), and the compiler warnings were treated as errors, so the broken copy never ran.
+`==` binds more strongly than `&`, so this is `x & (want == want)`, that is, `x & 1`. With `-Wall -Wextra`, g++ warns twice ("suggest parentheses", "self-comparison always evaluates to true"), and `stress.sh` treats warnings as errors, so the broken copy never ran.
 
 **Fix:** put parentheses around every bitwise operation inside a comparison: `(x & want) == want`. Read compiler warnings: they catch this bug before any test does.
 
@@ -1553,7 +332,7 @@ Input: `1`, then `19 0`.
 
 Wrong output `9 9`, correct output `-1`. $x = 0$ means $a = b$, so $a + b$ is even and cannot be 19. The program halves 19 and prints $9 + 9 = 18$.
 
-**Fix:** $s - x = 2(a \,\&\, b)$ is always even (Theorem 1.7.1); when it is odd there is no solution.
+**Fix:** $s - x = 2(a \,\&\, b)$ is always even (Theorem 1.7.5); when it is odd there is no solution.
 
 ### Bug: no check that the common bits and the XOR are disjoint
 
@@ -1565,19 +344,7 @@ Wrong output `23 23`, correct output `-1`. Here $c = 23 = 10111_2$ and $x = 2 = 
 
 **Fix:** check that $c \,\&\, x = 0$, and test a few outputs by computing $a + b$ and $a \oplus b$ back.
 
-### Bug: with Single Number problems: when every value appears three times except one, pairs do not cancel, so the XOR is not the answer
-
-In $[2, 2, 2, 9]$ the XOR is $2 \oplus 9 = 11$. There, count each bit modulo 3 instead. In $[4, 1, 4]$ (pairs) the XOR gives 1 correctly.
-
-### Bug: counting the earlier values with the same bit instead of the other bit (`seen[b][bit]` instead of `seen[b][bit ^ 1]`)
-
-The same input prints 1073741818 instead of 5, because it adds $2^b$ for every one of the 28 bits where $5$ has a 0 (and nothing at bits 0 and 2). The XOR has a 1 at a bit exactly when the two values differ there.
-
-### Bug: a total stored in `int`
-
-Input `3` and then `1000000000 0 0`: the three subarrays that contain the first element have XOR $10^9$, so the answer is $3 \cdot 10^9$, but an `int` total prints $-1294967296$. Fix: `long long`, as in the code above.
-
-## Worked examples
+## 8. Worked examples
 
 ### Example 1: Red Scarf
 
@@ -1589,15 +356,15 @@ $N = 2 \cdot 10^5$: $O(N)$ or $O(N \log N)$. Values up to $10^9 < 2^{30}$: `int`
 
 #### Step 2: Question form → candidate tools
 
-Brute force over the hidden values (topic 0.5) is hopeless: each has $10^9$ choices. Computing each $a_i$ from scratch would be $O(N^2)$ even if the $x$ were known. The data are all XORs of almost everything, and XOR cancels repeated values ("XOR cancellation" card, Theorem 1.7.2). The unknown that ties them together is $X$, the XOR of all hidden values.
+Brute force over the hidden values (topic 0.5) is hopeless: each has $10^9$ choices. Computing each $a_i$ from scratch would be $O(N^2)$ even if the $x$ were known. The data are all XORs of almost everything, and XOR cancels repeated values ("XOR cancellation" card, Theorem 1.7.1). The unknown that ties them together is $X$, the XOR of all hidden values.
 
 #### Step 3: Property check → decision
 
-"All except $x_i$" is $X$ with $x_i$ removed, and removing a value from a XOR is XOR-ing it again: $a_i = X \oplus x_i$. So $x_i = a_i \oplus X$ (Theorem 1.7.2, part 3), and everything reduces to finding $X$. XOR all the $a_i$: each $x_j$ appears in every $a_i$ except $a_j$, that is $N - 1$ times, an odd number because $N$ is even. Decision: $X = a_1 \oplus \dots \oplus a_N$, then $x_i = a_i \oplus X$.
+"All except $x_i$" is $X$ with $x_i$ removed, and removing a value from a XOR is XOR-ing it again: $a_i = X \oplus x_i$. So $x_i = a_i \oplus X$ (Theorem 1.7.1, part 3), and everything reduces to finding $X$. XOR all the $a_i$: each $x_j$ appears in every $a_i$ except $a_j$, that is $N - 1$ times, an odd number because $N$ is even. Decision: $X = a_1 \oplus \dots \oplus a_N$, then $x_i = a_i \oplus X$.
 
 #### Step 4: Proof for this problem
 
-Let $X = x_1 \oplus \dots \oplus x_N$. By Theorem 1.7.2, parts 1 and 2, $a_i = X \oplus x_i$, because XOR-ing $x_i$ into $X$ cancels it. Then $a_1 \oplus \dots \oplus a_N$ is a XOR in which each $x_j$ appears $N - 1$ times (once in every $a_i$ with $i \ne j$). By part 4, only values that appear an odd number of times remain, and $N - 1$ is odd, so the XOR of all $a_i$ is $X$. Finally $x_i = a_i \oplus X$ by part 3. The values found satisfy every equation and are the only possible ones. Two passes: $O(N)$.
+Let $X = x_1 \oplus \dots \oplus x_N$. By Theorem 1.7.1, parts 1 and 2, $a_i = X \oplus x_i$, because XOR-ing $x_i$ into $X$ cancels it. Then $a_1 \oplus \dots \oplus a_N$ is a XOR in which each $x_j$ appears $N - 1$ times (once in every $a_i$ with $i \ne j$). By part 4, only values that appear an odd number of times remain, and $N - 1$ is odd, so the XOR of all $a_i$ is $X$. Finally $x_i = a_i \oplus X$ by part 3. The values found satisfy every equation and are the only possible ones. Two passes: $O(N)$.
 
 #### Step 5: Code
 
@@ -1617,7 +384,7 @@ $N$ up to $2^{60} \approx 10^{18}$: even $O(N)$ is impossible. Only about 60 bit
 
 #### Step 2: Question form → candidate tools
 
-A sum over many terms of a bitwise result, and popcount just counts set bits: the "One bit at a time" card (Theorem 1.7.5). Each term's popcount is the number of bits $b$ set in $k \,\&\, M$. Exchanging the two sums turns the total into a count per bit.
+A sum over many terms of a bitwise result, and popcount just counts set bits: the "One bit at a time" card (Theorem 1.7.3). Each term's popcount is the number of bits $b$ set in $k \,\&\, M$. Exchanging the two sums turns the total into a count per bit.
 
 #### Step 3: Property check → decision
 
@@ -1625,7 +392,7 @@ Bit $b$ of $k \,\&\, M$ is 1 exactly when $M$ has bit $b$ and $k$ has bit $b$: a
 
 #### Step 4: Proof for this problem
 
-$\sum_k \text{popcount}(k \,\&\, M) = \sum_k \sum_b [\text{bit } b \text{ of } k \,\&\, M] = \sum_b \#\{k \le N : k_b = 1 \text{ and } M_b = 1\}$, by exchanging the sums (Theorem 1.7.5, part 3, with weight 1 for every bit instead of $2^b$). For a bit $b$ of $M$: bit $b$ of $k$ is $\lfloor k / 2^b \rfloor \bmod 2$, so as $k$ runs through $0, 1, 2, \dots$ it takes the value 0 for $2^b$ consecutive numbers, then 1 for $2^b$, and so on. The $N + 1$ numbers $0, \dots, N$ contain $q = \lfloor (N + 1) / 2^{b+1} \rfloor$ full periods, each with $2^b$ ones, and a partial period of $r = (N + 1) \bmod 2^{b+1}$ numbers, whose ones are the last $\max(0, r - 2^b)$. Adding these counts modulo $998244353$ gives the answer in $O(60)$.
+$\sum_k \text{popcount}(k \,\&\, M) = \sum_k \sum_b [\text{bit } b \text{ of } k \,\&\, M] = \sum_b \#\{k \le N : k_b = 1 \text{ and } M_b = 1\}$, by exchanging the sums (Theorem 1.7.3, part 3, with weight 1 for every bit instead of $2^b$). For a bit $b$ of $M$: bit $b$ of $k$ is $\lfloor k / 2^b \rfloor \bmod 2$, so as $k$ runs through $0, 1, 2, \dots$ it takes the value 0 for $2^b$ consecutive numbers, then 1 for $2^b$, and so on. The $N + 1$ numbers $0, \dots, N$ contain $q = \lfloor (N + 1) / 2^{b+1} \rfloor$ full periods, each with $2^b$ ones, and a partial period of $r = (N + 1) \bmod 2^{b+1}$ numbers, whose ones are the last $\max(0, r - 2^b)$. Adding these counts modulo $998244353$ gives the answer in $O(60)$.
 
 #### Step 5: Code
 
@@ -1635,64 +402,40 @@ $\sum_k \text{popcount}(k \,\&\, M) = \sum_k \sum_b [\text{bit } b \text{ of } k
 
 Count bit by bit from the top of $N$: for each bit where $N$ has a 1, the numbers below $N$ that agree with it above that bit and have 0 there form a block in which all lower bits take every value equally often. It gives the same counts, written as a walk over the bits of $N$ (Theorem 1.7.4 style). The period formula above is shorter.
 
-## Quick revision
+## 9. Problem ladder
 
-- Operators: `~ | & ^ << >>`. The leftmost bit is the sign bit; 1 means negative.
-- One's complement = `~x`. Two's complement = `~x + 1` = `-x`. Applying it twice returns x. The 8-bit range is -128 to 127.
-- INT_MAX + INT_MAX overflows to a negative number (undefined behaviour in C++). Use `long long` for big sums.
-- A subset is a mask: bit i stands for arr[i]. Union = `|`, intersection = `&`. All subsets = masks 0 to $2^n-1$, cost $O(2^n \cdot n)$.
-- Check bit x: `n & (1<<x)`. Set: `n | (1<<x)`. Unset: `n & ~(1<<x)`. Flip: `n ^ (1<<x)`. Use `1ll` for 64-bit values.
-- Counting set bits: `__builtin_popcount` (`__builtin_popcountll` for `long long`). The shift loop and the n/2 recursion fail for negative numbers. `n & (n-1)` removes the lowest set bit, so it costs $O(\text{number of set bits})$.
-- Contribution technique: treat each bit alone. Answer = sum over bits of (count of items with that bit) $\times 2^{\text{bit}}$.
-- A run of L ones contains L(L+1)/2 = (L+1)C2 subarrays. AND: count subarrays made only of 1s. OR: total minus subarrays made only of 0s. XOR of subarrays: prefix xor, then the pair xor sum.
-- XOR rules: `a ^ a = 0`, `a ^ 0 = a`, order does not matter. So the xor of arr[l..r] is `P[r+1] ^ P[l]` with prefix xor P.
-- Extending end: keep a map from AND value to the count of subarrays ending here. It has at most about 32 keys, because each bit turns off only at its first zero. Do not forget to add the new element alone with count 1.
-- Size check: with values up to $10^9$ the sum of all subarray ANDs is at most $5 \cdot 10^{18}$, which fits in `long long`.
-- Sum of pair xor: for each bit, zeros $\times$ ones $\times 2^{\text{bit}}$. Cost $O(32 n)$.
-- k-th 1 in the binary sequence: for small k (up to $10^5$) build the string once. For k up to $10^9$ use binary search for the smallest x with $f(x) \ge k$. For each bit i: total = x+1, full = total / $2^{i+1}$, left = total % $2^{i+1}$, ones = full $\times 2^i$ + max(left $- 2^i$, 0). The index is (length of S before x) + (position of the needed 1 inside x).
-- Most significant bit: `31 - __builtin_clz(n)`, `63 - __builtin_clzll(n)` or `bit_width(n)-1`. Trailing zeros: `__builtin_ctz` or `countr_zero`. Both clz and ctz are undefined for 0.
-- Theorem 1.7.1: $a + b = (a \oplus b) + 2(a \,\&\, b)$ and $a \mid b = (a \oplus b) + (a \,\&\, b)$. `x & (x-1)` clears the lowest set bit, and `x & -x` is the lowest set bit.
-- Theorem 1.7.2: XOR is commutative and associative, $x \oplus x = 0$, $x \oplus 0 = x$, and $x \oplus y = z$ exactly when $x = y \oplus z$. The XOR of a list is the XOR of the values that appear an odd number of times. The XOR of $0..n$ is $n, 1, n+1, 0$ for $n \bmod 4 = 0, 1, 2, 3$.
-- Theorem 1.7.3: the XOR of `arr[l..r]` is $P[r+1] \oplus P[l]$. Subarrays with XOR $k$ are pairs $i < j$ with $P[i] = P[j] \oplus k$: look up first, then record, and start with `seen[0] = 1`.
-- Theorem 1.7.4: the highest differing bit decides, so build the best value from the top bit down. Largest AND of a pair: keep a bit if two values contain all decided bits and this one.
-- Theorem 1.7.5: pair sums, bit by bit. XOR $c(n-c)$, AND $\binom{c}{2}$, OR $\binom{n}{2} - \binom{n-c}{2}$, each times $2^b$. Addition is not bitwise.
-- Theorem 1.7.6: the sum of the XOR of all subarrays is the pair sum over the $n + 1$ prefix values, $\sum_b 2^b d_b (n + 1 - d_b)$. For two arrays, $\sum x_i \,\&\, y_j = \sum_b 2^b e_b f_b$, and the XOR of all $x_i \,\&\, y_j$ is (XOR of $x$) $\&$ (XOR of $y$).
+Nineteen problems, grouped by card. Within a card, each rung adds one new idea over the previous one, named as its *twist*. Before coding each one, write down which property of the bits you use (cancellation, prefix values, one bit at a time, the highest bit first, or a sum identity), and check it by hand on two small numbers written in binary. Before opening a hint, spend the struggle budget shown on the problem.
 
-## Check yourself
+Problems from the practice bank that are not in the ladder are listed under "More practice".
 
-### Identification drill
+<Ladder topic="1.7" />
 
-Each item names a problem without saying which card decides it. Choose a card, write the property you checked, then reveal the answer.
+## 10. Identification drill
+
+Each item names a problem without saying which card decides it. Choose a card (the list includes earlier topics' cards), write the property you checked, then reveal the answer. Do not solve the problems here: deciding is the exercise. Three items are answered by the cards of topics 1.3 and 1.5.
 
 <Drill topic="1.7" />
 
-### Look-alike pairs
+## 11. Look-alike pairs
 
-Two problems that read almost the same but need different tools.
+Two problems that read almost the same but need different tools. The *flipping difference* is the one detail that changes the decision.
 
 <LookalikePairs topic="1.7" />
 
-### Self-test
+## 12. Self-test questions
 
 Answer each question on paper before opening its answer.
 
 <SelfTest topic="1.7" />
 
-### Checkpoint
+## 13. Checkpoint
 
-Three problems in 90 minutes. Pass rule: solve at least 2 of 3 in time, and choose the right card on at least 8 of the 12 drill items. After passing, review sets are due after 3, 14 and 60 days.
+Three problems in 90 minutes. The pass rule: solve at least 2 of 3 in time, and choose the right card on at least 8 of the 11 drill items in Section 10. After passing, three review sets become due: after 3 days, 14 days and 60 days.
 
 <Checkpoint topic="1.7" />
 
-### Decision map update
+## 14. Decision map update
 
-How this topic's cards are chosen against the tools you already have.
+How this topic's cards are chosen against the tools you already have. The same entries appear in the Recognition Handbook, grouped by weak signal across all topics.
 
 <DecisionMapUpdate topic="1.7" />
-
-
-## Practice problems
-
-Work through the ladder in order: each rung adds one twist to its card. The extra problems below it use the same cards.
-
-<Ladder topic="1.7" />

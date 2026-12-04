@@ -4,8 +4,6 @@ import { getCollection } from 'astro:content';
 import { existsSync, readFileSync } from 'node:fs';
 import { validateAll } from './validate.mjs';
 import { validateTopics } from './validate-topics.mjs';
-import { validateDrills } from './validate-drills.mjs';
-import { validateSets } from './validate-sets.mjs';
 import { validateDesignCurriculum } from './validate-design.mjs';
 import { findLessons } from './lessons.mjs';
 import { url } from './url';
@@ -54,7 +52,7 @@ export type TopicProblem = {
   hints: string[] | null; editorial_url: string | null; review_set: 1 | 2 | 3 | null;
 };
 export type TopicFile = {
-  id: string; draft: boolean; format: 'template' | 'notes'; notes_v2?: boolean; cards: Card[]; problems: TopicProblem[];
+  id: string; draft: boolean; cards: Card[]; problems: TopicProblem[];
   uses?: { topic: string; what: string }[];
   theorems?: { id: string; title: string; plain_words: string; code: string }[];
   drill: { problem: string; answer?: Ref; answer_card: string; answer_topic: string; property: string; why_others_fail: string }[];
@@ -63,13 +61,7 @@ export type TopicFile = {
   checkpoint: { time_limit_minutes: number; problems: string[] };
   decision_map: { weak_signal: string; choose: string; when: string; over: { topic?: string; card: string; because: string }[] }[];
   glossary_added: string[];
-  read_solution?: { questions: [string, string, string] };
 };
-export type ImplDrill = { id: string; title: string; topic: string; minutes: number; unit: string; task: string; check: string[]; bug: string };
-export type SetProblem = { id: string; source: Source; title: string; url: string; difficulty: string; summary: string; checked_on: string; source_check: 'page' | 'api' };
-export type VolumeProblem = SetProblem & { topic: string };
-export type BridgeProblem = SetProblem & { have: string; have_topics: string[]; new_idea: string };
-export type SetsData = { 'volume-0': { id: 'volume-0'; title: string; rating: string; problems: VolumeProblem[] }; 'bridge-4-5': { id: 'bridge-4-5'; title: string; rating: string; problems: BridgeProblem[] } };
 export type GlossaryEntry = { term: string; expansion?: string; definition: string; topic: string };
 
 /** A topic problem joined with its bank record: the one source of title, URL, and difficulty. */
@@ -83,8 +75,6 @@ export type SiteData = {
   banks: Record<string, BankFile>;
   topics: Record<string, TopicFile>;
   glossary: GlossaryEntry[];
-  drills: ImplDrill[];
-  sets: SetsData;
   lessons: Record<string, { path: string; text: string }>;
   bankById: Map<string, BankProblem>;
 };
@@ -95,17 +85,13 @@ export function loadData(): Promise<SiteData> {
   cache ??= (async () => {
     const allRows = (await getCollection('curriculum')).map((e) => e.data);
     // The CP validators and components only ever see the CP track; design rows are validated by validate-design.mjs.
-    const allCp = allRows.filter((r) => r.track === 'cp').map((r) => r as unknown as Topic & { draft?: boolean }).sort((a, b) => a.order - b.order);
-    // Validators see every row (drafts keep their place in the order); pages see only live topics, numbered 1..n.
-    const curriculum: Topic[] = allCp.filter((r) => !r.draft).map((r, i) => ({ ...r, order: i + 1 }));
+    const curriculum = allRows.filter((r) => r.track === 'cp').map((r) => r as unknown as Topic).sort((a, b) => a.order - b.order);
     const designCurriculum = (allRows.filter((r) => r.track !== 'cp') as unknown as DesignTopic[]).sort((a, b) => a.track.localeCompare(b.track) || a.order - b.order);
     const designTopics = Object.fromEntries((await getCollection('designTopics')).map((e) => [e.data.id, e.data as unknown as DesignTopicFile]));
     const patterns = Object.fromEntries((await getCollection('bankPatterns')).map((e) => [e.data.topic, e.data]));
     const banks = Object.fromEntries((await getCollection('bank')).map((e) => [e.data.topic, e.data as BankFile]));
     const topics = Object.fromEntries((await getCollection('topics')).map((e) => [e.data.id, e.data as TopicFile]));
     const glossary = (await getCollection('glossary')).map(({ data: { id: _id, ...g } }) => g as GlossaryEntry);
-    const drills = (await getCollection('drills')).map((e) => e.data as ImplDrill);
-    const sets = Object.fromEntries((await getCollection('sets')).map((e) => [e.data.id, e.data])) as unknown as SetsData;
     const notes = Object.fromEntries(
       Object.keys(banks).map((t) => {
         const p = `notes/bank/${t}.md`;
@@ -115,16 +101,14 @@ export function loadData(): Promise<SiteData> {
     const { lessons, errors: lessonErrors } = findLessons(process.cwd());
     const errors = [
       ...lessonErrors,
-      ...validateAll({ curriculum: allCp, patterns, banks, notes }),
-      ...validateTopics({ curriculum: allCp, patterns, banks, topics, glossary, lessons: Object.fromEntries(Object.entries(lessons).filter(([k]) => !isDesignId(k))) }),
-      ...validateDrills({ curriculum: allCp, topics, drills }, (f) => existsSync(f)),
-      ...validateSets({ curriculum: allCp, banks, topics, sets }),
+      ...validateAll({ curriculum, patterns, banks, notes }),
+      ...validateTopics({ curriculum, patterns, banks, topics, glossary, lessons: Object.fromEntries(Object.entries(lessons).filter(([k]) => !isDesignId(k))) }),
       ...validateDesignCurriculum(designCurriculum),
     ];
     if (errors.length) throw new Error(`Data validation failed:\n${errors.map((e) => `  - ${e}`).join('\n')}`);
     const bankById = new Map<string, BankProblem>();
     for (const b of Object.values(banks)) for (const p of b.problems) bankById.set(p.id, p);
-    return { curriculum, designCurriculum, designTopics, patterns, banks, topics, glossary, drills, sets, lessons, bankById };
+    return { curriculum, designCurriculum, designTopics, patterns, banks, topics, glossary, lessons, bankById };
   })();
   return cache;
 }

@@ -17,15 +17,13 @@ Topics merged before this revision are brought up to the new standard in the ret
 
 ---
 
-**Revision 2.2 note (CURRICULUM_GAPS_PLAN.md).** Topics are added to Section 4 as they go live, with their own `order` in `src/data/curriculum.yaml`: 2.3 (Linear Diophantine equations and the Chinese remainder theorem, after 2.2, requires 2.1 and 2.2) is the first, 3.2 (Meet in the middle, after 3.1, requires 3.1, 1.3 and 1.4) the second, 4.4 (State-space search, after 4.3, requires 4.3 and 1.7) the third, 5.4 (Sweep line with a segment tree, after 5.3, requires 1.1, 1.5, 5.2 and 5.3) the fourth, 7.2 (Rerooting: an answer for every root, after 7.1, requires 7.1) the fifth, 5.6 (Mo's algorithm, after 5.5, requires 5.5, 4.6 and 4.7) the sixth, 5.7 (Binary trie and XOR, after 5.5, requires 1.7 and 4.5) the seventh, and 1.8 (Interactive problems: flushing, query budgets, adaptive judges, after 1.7, requires 1.4) the eighth; 2.4 (Basic geometry: cross product, orientation, segments, polygons, in Phase 2 after 2.3, requires 0.4 and 1.1) the ninth; 7.9 (Maximum flow, minimum cut, bipartite matching, in Phase 7 after 7.8 and before the recognition topic 7.10, requires 4.1; a `reduced_bank` topic) the tenth, which brings the registry to **58 CP topics, none a draft** (Phase 0: 6, Phase 1: 8, Phase 2: 6, Phase 3: 9, Phase 4: 8, Phase 5: 7, Phase 6: 4, Phase 7: 10); the title of 7.1 is now "DP on trees" the title of 5.5 is now "Square-root decomposition", and the title of 6.3 is now "Trie: words that share beginnings" (its binary trie went to 5.7) (it gains a third card, rebuilding every sqrt(q) changes, and is a `reduced_bank` topic after the split). Topic 7.4 also gains the convex hull trick and divide and conquer DP (title and `requires` 1.6 in the registry). Topic 4.8 also gains 2-SAT (title and keywords in the registry). The registry file, not the table in Section 4, is authoritative for order and `requires`. **Exams and recognition (CURRICULUM_GAPS_PLAN.md PR 12).** The phase exams of Phases 2, 3 and 7 have 8, 9 and 10 problems (pass rules 5 of 8, 6 of 9, 6 of 10); a `reduced_bank` topic gets an exam problem only when a fresh problem inside the exam tiers exists, so 1.8, 5.4, 5.6 and 5.7 have none (see `PROGRESS.md`, "Curriculum gaps: PR 12"). The recognition topic 7.10 requires all 57 earlier topics, has a bank of 49 reserved problems, and its recap table lists every card of every topic. **Renumbering (2026-11-15).** The topic ids now follow the reading order (`order`): inside a phase the ids ascend with `order`. The mapping from the old ids is in `PROGRESS.md` (section "Renumbering 2026-11-15"). The ids in the paragraph above are the new ids; the tables of Section 4 keep the numbering of the original 48 topics (a historical snapshot), so read ids in the rest of this file against `curriculum.yaml`, not against those tables. The recognition topic (the original 7.8) is now 7.10, rerooting is 7.2.
-
 ## Table of contents
 
 0. Operating rules
 1. Goal and quality bar
 2. Tech stack
 3. Repository layout
-4. Curriculum registry (58 topics: the original 48 and ten added by CURRICULUM_GAPS_PLAN.md)
+4. Curriculum registry (48 topics)
 5. Topic data file: schema
 6. Lesson page: exact template and section rules
 7. Writing rules
@@ -156,8 +154,6 @@ File naming: topic `1.3` → data file `1-3.yaml`, lesson `phase-1/1-3-two-point
 ---
 
 ## 4. Curriculum registry
-
-> **Numbering note (2026-11-15).** The ids in the tables below are the ids of the original 48 topics. The live ids were renumbered to follow the reading order (see the Revision 2.2 note and `PROGRESS.md`, section "Renumbering 2026-11-15"); `src/data/curriculum.yaml` is authoritative for ids, `order` and `requires`. Where this file says "topic 7.8" in the context of the original table it means the recognition topic, which is 7.10 today.
 
 Put this into `src/data/curriculum.yaml` in milestone M0. Topics are ordered by `order`, not by id. Topic 1.3 is written first as the exemplar (Section 15) but its `order` stays 9.
 
@@ -535,18 +531,6 @@ Exactly 3 problems near the phase band. Time limits: Phases 0–1: 90 minutes; P
 Rendered from `decision_map`. Add entries to every weak-signal group this topic touches, including groups created by earlier topics.
 
 ---
-
-### 6A. Notes-format lessons (owner's request, 2026-11-01)
-
-Saurabh asked for the site to match his handwritten notebooks, not the other way round. A topic whose lesson is written from one of his notebooks carries `format: notes` in its topic data file (default `template`). A notes-format lesson replaces the 14-section template of this Section 6 with the shape of his notes:
-
-1. The lesson keeps the frontmatter, `<TopicHeader />` and the title from Section 6. **Shape (revised by LESSON_RESTORE_PLAN.md, Section 3):** `## What this note covers` (his overview plus the old motivation, `<WhatYouNeed />`, scope and definitions as a "Terms used in this lesson" list), a table of contents, his technique sections with the old theorems, templates, bug-catalogue entries and worked examples restored inside the section they belong to, `## Recognition cards` (`<Cards />`), `## Quick revision`, `## Check yourself` (`### Identification drill`, `### Look-alike pairs`, `### Self-test`, `### Checkpoint`, `### Decision map update`, each with its component), and `## Practice problems` last (one intro line, then `<Ladder />`; no raw link list). The validator requires the last three `##` headings in that order and each component once; it is switched on by `NOTES_V2=1` or `notes_v2: true` in the topic file (after the restore Phase 2).
-2. **Voice.** (Restored text follows LESSON_RESTORE_PLAN.md Section 4.1: plain global English, no Hinglish; maths in KaTeX per Section 4.3.) His lines, formulas, examples and code stay exactly as he wrote them. Anything added is written the way he or his mentor Vivek Gupta (AlgoZenith) explains: terse, arrow-led (`→`), "Ques:", "Note:", brute force → better, small numbers before formulas, light English/Hinglish. Added text is never labelled "Extra" or "added".
-3. **Code.** Functions only: no `main`, no includes. Functions are copied word for word from his solutions repository (Fabricator), each with a `// Fabricator/<folder>/<File>.cpp` comment. Where his repo has a bug a short "Note:" line says so; the code is not changed. Shown code is his tested code; the lesson-code rules of Section 8 apply to template-format lessons only.
-4. **Figures** are PNG files in `src/assets/notes/<topic-id>-<slug>/` linked with relative paths. No photos of handwriting.
-5. **Practice problems.** (Revised.) No raw link list and no maang.in problems (a paid site). Every problem from his notes becomes a researched ladder rung or a "More practice" bank entry, written in the voice of the restore plan, Section 4.4.
-6. The topic data file keeps its cards, theorems, ladder, drill, checkpoint and decision map. The handbook, review, dashboard, bank and exam pages still read them; after the restore plan the notes page shows them too. Validator rules that read the lesson text (headings, theorem blocks, worked-example steps, "What you need", later-topic keyword scan) are skipped for notes-format lessons; the data-file rules still run.
-7. Import a note with `node scripts/import_note.mjs <note.md> <topic-id>`; it copies the figures, rewrites image links, sets `format: notes`, and adds the ladder.
 
 ## 7. Writing rules
 

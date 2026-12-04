@@ -6,7 +6,6 @@ import { isSolvedView } from '../lib/sync/status';
 import StatusChip from './StatusChip';
 import LogPanel from './LogPanel';
 import PlatformBadge from './PlatformBadge';
-import M from './M';
 
 export type LadderProblem = {
   id: string; title: string; url: string; source: string; difficulty: string;
@@ -22,7 +21,7 @@ function Hints({ p, log, budget }: { p: LadderProblem; log?: ProblemLog; budget:
   return (
     <div className="hints">
       {p.hints.slice(0, opened).map((h, i) => (
-        <p key={i} className="hint"><strong>Hint {i + 1}:</strong> <M t={h} /></p>
+        <p key={i} className="hint"><strong>Hint {i + 1}:</strong> {h}</p>
       ))}
       {next <= p.hints.length &&
         (asking ? (
@@ -45,7 +44,7 @@ function Hints({ p, log, budget }: { p: LadderProblem; log?: ProblemLog; budget:
   );
 }
 
-export default function LadderIsland({ groups, more, budget, reading }: { groups: LadderGroup[]; more: ExtraProblem[]; budget: string; reading?: string[] }) {
+export default function LadderIsland({ groups, more, budget }: { groups: LadderGroup[]; more: ExtraProblem[]; budget: string }) {
   const logs = useProblems();
   const st = useStatuses();
   const [open, setOpen] = useState<string | null>(null);
@@ -69,15 +68,15 @@ export default function LadderIsland({ groups, more, budget, reading }: { groups
                     <a href={p.url} target="_blank" rel="noopener noreferrer">{p.title}</a>{' '}
                     <PlatformBadge source={p.source} /> <span className="muted">{p.difficulty}</span>
                   </header>
-                  <p><strong>New twist:</strong> <M t={p.twist} /></p>
-                  <p><M t={p.summary} /></p>
+                  <p><strong>New twist:</strong> {p.twist}</p>
+                  <p>{p.summary}</p>
                   <Hints p={p} log={log} budget={budget} />
                   <div className="ladder-status">
                     <StatusChip view={st(p.id)} />
                     {log?.hintsOpened ? <span className="muted"> · {log.hintsOpened} hint{log.hintsOpened > 1 ? 's' : ''} opened</span> : null}{' '}
                     <button type="button" className="secondary" aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? null : p.id)}>Log</button>
                   </div>
-                  {open === p.id && <LogPanel id={p.id} log={log} reading={reading} onDone={() => setOpen(null)} />}
+                  {open === p.id && <LogPanel id={p.id} log={log} onDone={() => setOpen(null)} />}
                 </article>
               );
             })}

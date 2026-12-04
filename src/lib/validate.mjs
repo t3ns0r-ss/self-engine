@@ -43,12 +43,11 @@ export function cfTierRange(tier, [L, H], phase) {
   if (tier === 2) return [L - 200, L];
   if (tier === 3) return [L, H];
   if (tier === 4) return [H, H + 200];
-  return [H + 200, Infinity]; // no upper limit (Saurabh, 2026-11-13)
+  return [H + 200, H + 400];
 }
 
-// Highest Codeforces rating allowed per phase. FILL_SHORT_TOPICS_PLAN.md Section 1.2 set the band's top plus 400;
-// Saurabh removed the limit for every topic on 2026-11-13, so the ceiling is infinite (tier 5 is open-ended).
-export const CF_CEILING = { 0: Infinity, 1: Infinity, 2: Infinity, 3: Infinity, 4: Infinity, 5: Infinity, 6: Infinity, 7: Infinity };
+// Highest Codeforces rating allowed per phase: the band's top plus 400 (FILL_SHORT_TOPICS_PLAN.md Section 1.2).
+export const CF_CEILING = { 0: 1400, 1: 1800, 2: 2100, 3: 2300, 4: 2400, 5: 2500, 6: 2600, 7: 2800 };
 
 // Allowed tiers for each reserved purpose (bank plan Section 6.3).
 export const RESERVED_TIERS = {
@@ -92,26 +91,23 @@ export function laterKeywordHits(text, order, curriculum) {
  * @param {Object<string, string|null>} d.notes topic id -> text of notes/bank/{topic}.md (null if missing)
  * @returns {string[]} error messages; empty when everything is valid
  */
-export function validateAll({ curriculum: allRows, patterns, banks, notes }) {
+export function validateAll({ curriculum, patterns, banks, notes }) {
   const errors = [];
   const err = (file, msg) => errors.push(`${file}: ${msg}`);
-  // Draft rows (planned topics with no lesson yet) keep their place in the order but are skipped by every other rule.
-  const curriculum = allRows.filter((t) => !t.draft);
-  const byId = new Map(allRows.map((t) => [t.id, t]));
+  const byId = new Map(curriculum.map((t) => [t.id, t]));
 
   // Curriculum registry.
   const C = 'src/data/curriculum.yaml';
-  allRows.forEach((t, i) => {
+  curriculum.forEach((t, i) => {
     if (t.order !== i + 1) err(C, `topic ${t.id} has order ${t.order}, expected ${i + 1} (rows must be listed in order)`);
     if (t.phase !== Number(t.id.split('.')[0])) err(C, `topic ${t.id} has phase ${t.phase}`);
     for (const r of t.requires) {
       const rt = byId.get(r);
       if (!rt) err(C, `topic ${t.id} requires unknown topic ${r}`);
       else if (rt.order >= t.order) err(C, `topic ${t.id} requires ${r}, which is not earlier`);
-      else if (rt.draft && !t.draft) err(C, `topic ${t.id} requires ${r}, which is still a draft`);
     }
   });
-  if (byId.size !== allRows.length) err(C, 'duplicate topic ids');
+  if (byId.size !== curriculum.length) err(C, 'duplicate topic ids');
 
   // Pattern files.
   const patternIds = new Map(); // topic -> Set of pattern ids
@@ -131,8 +127,8 @@ export function validateAll({ curriculum: allRows, patterns, banks, notes }) {
       if (hits.length) err(F, `pattern ${p.id} uses later-topic keywords: ${hits.join(', ')}`);
     }
     patternIds.set(t.id, ids);
-    if (t.id === '7.10') {
-      if (pf.patterns.length) err(F, 'topic 7.10 has no patterns of its own (problems use "{topic}:{pattern-id}")');
+    if (t.id === '7.8') {
+      if (pf.patterns.length) err(F, 'topic 7.8 has no patterns of its own (problems use "{topic}:{pattern-id}")');
     } else if (pf.patterns.length < 3 || pf.patterns.length > 6) {
       err(F, `has ${pf.patterns.length} patterns; 3–6 required`);
     }
@@ -160,8 +156,8 @@ export function validateAll({ curriculum: allRows, patterns, banks, notes }) {
   for (const [topic, bf] of Object.entries(banks)) {
     const F = `src/data/bank/${fileId(topic)}.yaml`;
     const t = byId.get(topic);
-    if (!t || t.draft) continue;
-    const isRecognition = topic === '7.10';
+    if (!t) continue;
+    const is78 = topic === '7.8';
     const note = notes[topic];
     const N = `notes/bank/${topic}.md`;
 
@@ -169,13 +165,13 @@ export function validateAll({ curriculum: allRows, patterns, banks, notes }) {
       const P = `${p.id}`;
       // 1. Pattern exists.
       let patternTopic = topic;
-      if (isRecognition) {
-        const m = /^([0-7]\.(?:10|[1-9])):(.+)$/.exec(p.pattern);
-        if (!m) err(F, `${P}: topic 7.10 patterns must be "{topic}:{pattern-id}"`);
+      if (is78) {
+        const m = /^([0-7]\.[1-8]):(.+)$/.exec(p.pattern);
+        if (!m) err(F, `${P}: topic 7.8 patterns must be "{topic}:{pattern-id}"`);
         else {
           patternTopic = m[1];
           const pt = byId.get(m[1]);
-          if (!pt || pt.order >= t.order) err(F, `${P}: pattern topic ${m[1]} must be a topic before 7.10`);
+          if (!pt || pt.order >= t.order) err(F, `${P}: pattern topic ${m[1]} must be a topic before 7.8`);
           else if (!patternIds.get(m[1])?.has(m[2])) err(F, `${P}: pattern ${p.pattern} does not exist`);
         }
       } else if (!patternIds.get(topic)?.has(p.pattern)) {
@@ -210,7 +206,7 @@ export function validateAll({ curriculum: allRows, patterns, banks, notes }) {
         else if (tt.order > t.order) err(F, `${P}: technique ${tech} is later than topic ${topic}`);
       }
       const partner = p.reserved_for === 'later_drill' || p.reserved_for === 'lookalike';
-      if (isRecognition) {
+      if (is78) {
         if (!p.techniques.includes(patternTopic)) err(F, `${P}: techniques must include ${patternTopic}, the topic of its pattern`);
       } else if (!partner && !p.techniques.includes(topic)) {
         err(F, `${P}: techniques must include ${topic}`);
@@ -231,9 +227,9 @@ export function validateAll({ curriculum: allRows, patterns, banks, notes }) {
         if (r < lo || r > hi) err(F, `${P}: rating ${r} is outside tier ${p.tier} (${lo}–${hi}) for phase ${t.phase}`);
       }
 
-      // Reserved purposes have their own tier ranges; 7.10 uses tiers 3–5.
-      if (isRecognition) {
-        if (p.tier < 3) err(F, `${P}: topic 7.10 problems must be tier 3–5`);
+      // Reserved purposes have their own tier ranges; 7.8 uses tiers 3–5.
+      if (is78) {
+        if (p.tier < 3) err(F, `${P}: topic 7.8 problems must be tier 3–5`);
       } else if (p.reserved_for) {
         // Phase 0 has almost no problems above tier 2 (ABC A–B are tier 1), so any tier may fill its
         // reserved purposes (decision recorded in PROGRESS.md, M2).
@@ -254,9 +250,9 @@ export function validateAll({ curriculum: allRows, patterns, banks, notes }) {
     const practice = bf.problems.filter((p) => p.set === 'practice');
     const reserved = bf.problems.filter((p) => p.set === 'reserved');
 
-    if (isRecognition) {
-      if (bf.problems.length < 40) err(F, `topic 7.10 needs 40 problems, has ${bf.problems.length}`);
-      if (practice.length) err(F, 'topic 7.10 problems must all be reserved');
+    if (is78) {
+      if (bf.problems.length < 40) err(F, `topic 7.8 needs 40 problems, has ${bf.problems.length}`);
+      if (practice.length) err(F, 'topic 7.8 problems must all be reserved');
       const perPhase = new Map();
       const perTopic = new Set();
       for (const p of bf.problems) {
@@ -265,8 +261,8 @@ export function validateAll({ curriculum: allRows, patterns, banks, notes }) {
         const ph = byId.get(pt)?.phase;
         perPhase.set(ph, (perPhase.get(ph) ?? 0) + 1);
       }
-      for (let ph = 0; ph <= 7; ph++) if ((perPhase.get(ph) ?? 0) < 2) err(F, `topic 7.10 needs at least 2 problems from phase ${ph}`);
-      for (const x of curriculum) if (x.phase >= 1 && x.phase <= 6 && !x.reduced_bank && !perTopic.has(x.id)) err(F, `topic 7.10 needs at least 1 problem for topic ${x.id}`);
+      for (let ph = 0; ph <= 7; ph++) if ((perPhase.get(ph) ?? 0) < 2) err(F, `topic 7.8 needs at least 2 problems from phase ${ph}`);
+      for (const x of curriculum) if (x.phase >= 1 && x.phase <= 6 && !perTopic.has(x.id)) err(F, `topic 7.8 needs at least 1 problem for topic ${x.id}`);
       continue;
     }
 

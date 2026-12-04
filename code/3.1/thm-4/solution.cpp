@@ -2,53 +2,40 @@
 using namespace std;
 
 // snippet:begin
-// Theorem 3.1.4. Counting inversions by divide and conquer: the pairs i < j with a[i] > a[j] inside a[l..r-1].
-// Count inside each half, then count the pairs that cross the middle while merging the two sorted halves.
-// The part a[l..r-1] ends up sorted, and the count is long long (it can reach n(n-1)/2).
-long long countInversions(vector<int>& a, vector<int>& tmp, int l, int r) {
-    if (r - l <= 1) return 0;
-    int m = (l + r) / 2;
-    long long cnt = countInversions(a, tmp, l, m) + countInversions(a, tmp, m, r);
-    int i = l, j = m, k = l;
-    while (i < m || j < r) {
-        if (j == r || (i < m && a[i] <= a[j])) {
-            tmp[k++] = a[i++];
-        } else {
-            cnt += m - i;  // a[j] is smaller than all of a[i..m-1]: that many crossing pairs
-            tmp[k++] = a[j++];
-        }
+// Theorem 3.1.4. Meet in the middle: the subsets with sum exactly T. List the subset sums of each half, sort one list, and
+// for each left sum x count the right sums equal to T - x (a block of the sorted list).
+vector<long long> subsetSums(const vector<long long>& v, int from, int to) {
+    vector<long long> sums = {0};
+    for (int i = from; i < to; i++) {
+        int size = sums.size();
+        for (int j = 0; j < size; j++) sums.push_back(sums[j] + v[i]);
     }
-    copy(tmp.begin() + l, tmp.begin() + r, a.begin() + l);
-    return cnt;
+    return sums;
+}
+long long countSubsetsWithSum(const vector<long long>& a, long long T) {
+    int n = a.size();
+    vector<long long> left = subsetSums(a, 0, n / 2), right = subsetSums(a, n / 2, n);
+    sort(right.begin(), right.end());
+    long long count = 0;
+    for (long long x : left)
+        count += upper_bound(right.begin(), right.end(), T - x) - lower_bound(right.begin(), right.end(), T - x);
+    return count;
 }
 // snippet:end
 
-long long inversions(vector<int> a) {
-    vector<int> tmp(a.size());
-    return countInversions(a, tmp, 0, a.size());
-}
-
-// Elements visited by all calls when a part of size s is cut into s / 2 and s - s / 2 (an even split) ...
-long long visitedEven(int s) { return s <= 1 ? 0 : s + visitedEven(s / 2) + visitedEven(s - s / 2); }
-// ... and when it is cut into s - 1 and 0, as a sorted array cut at its largest element is.
-long long visitedUneven(int s) { return s <= 1 ? 0 : s + visitedUneven(s - 1); }
-
 int main() {
-    cout << "n = 1024, even split: " << visitedEven(1024) << " visits, cut at the largest: " << visitedUneven(1024) << " visits\n";
-    cout << "inversions of 4 3 1 2: " << inversions({4, 3, 1, 2}) << '\n';
-    cout << "inversions of 5 2 4 6 1 3: " << inversions({5, 2, 4, 6, 1, 3}) << '\n';
-    cout << "inversions of 2 2: " << inversions({2, 2}) << '\n';
-    int n = 200000;
-    vector<int> rev(n);
-    for (int i = 0; i < n; i++) rev[i] = n - i;
-    cout << "reversed array of " << n << ": " << inversions(rev) << " = n(n-1)/2 = " << (long long)n * (n - 1) / 2 << '\n';
-    mt19937 rng(5);
-    for (int round = 0; round < 500; round++) {
-        int len = rng() % 30;
-        vector<int> a(len);
-        for (int& x : a) x = rng() % 8;  // many equal values on purpose
-        long long brute = 0;
-        for (int i = 0; i < len; i++) for (int j = i + 1; j < len; j++) brute += a[i] > a[j];
-        if (brute != inversions(a)) return 1;
+    cout << "subsets of 3 5 2 6 with sum 8: " << countSubsetsWithSum({3, 5, 2, 6}, 8) << '\n';
+    mt19937 rng(4);
+    for (int round = 0; round < 300; round++) {
+        int n = 1 + rng() % 12;
+        vector<long long> a(n);
+        for (auto& x : a) x = 1 + rng() % 9;
+        long long T = rng() % 40, brute = 0;
+        for (int mask = 0; mask < (1 << n); mask++) {
+            long long s = 0;
+            for (int i = 0; i < n; i++) if (mask >> i & 1) s += a[i];
+            brute += s == T;
+        }
+        if (brute != countSubsetsWithSum(a, T)) return 1;
     }
 }

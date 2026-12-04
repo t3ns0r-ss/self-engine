@@ -20,7 +20,7 @@ function topicPage(t, bank, pf) {
   const lines = [HEADER, `# ${t.id} ${t.title}`, ''];
   lines.push(`Phase ${t.phase} (${PHASE_NAMES[t.phase]}), target rating ${t.target_rating[0]}–${t.target_rating[1]}. ` +
     `Bank status: ${bank ? bank.status.replace('_', ' ') : 'not started'}.`, '');
-  if (t.id === '7.10') {
+  if (t.id === '7.8') {
     lines.push('This topic has no practice set: all of its problems are reserved for mixed recognition sets.', '');
     return lines.join('\n');
   }
@@ -66,9 +66,8 @@ if (data.errors.length) {
   console.error('bank_md: input files are invalid; run `npm run validate` for details.');
   process.exit(1);
 }
-const live = data.curriculum.filter((t) => !t.draft);
-const files = new Map([['README.md', readme(live, data.banks)]]);
-for (const t of live) files.set(topicFile(t), topicPage(t, data.banks[t.id], data.patterns[t.id]));
+const files = new Map([['README.md', readme(data.curriculum, data.banks)]]);
+for (const t of data.curriculum) files.set(topicFile(t), topicPage(t, data.banks[t.id], data.patterns[t.id]));
 
 const existing = (dir) => (existsSync(dir) ? readdirSync(dir, { recursive: true }).map(String).filter((f) => f.endsWith('.md')) : []);
 

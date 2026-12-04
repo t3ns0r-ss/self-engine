@@ -2,7 +2,7 @@
 // PLAN.md Sections 4 and 9.1; PROBLEM_BANK_PLAN.md Sections 3 and 5.
 import { z } from 'zod';
 
-export const TOPIC_ID = /^[0-7]\.(?:10|[1-9])$/;
+export const TOPIC_ID = /^[0-7]\.[1-8]$/;
 const topicId = z.string().regex(TOPIC_ID, 'topic id like "1.3"');
 const slug = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'kebab-case id');
 
@@ -22,11 +22,6 @@ export const curriculumRow = z.strictObject({
   requires: z.array(topicId),
   keywords: z.array(z.string().min(1)),
   target_rating: z.tuple([z.number().int(), z.number().int()]),
-  // CURRICULUM_GAPS_PLAN.md Phase 0: a planned topic with no lesson yet. Validators skip it, pages and scripts hide it.
-  draft: z.boolean().optional(),
-  // A topic with too few real problems for the usual counts (Saurabh, 2026-11-13, for 2.5): 2 cards, ladder of 8, one review set,
-  // and no problem needed in the phase exam or the 7.10 bank. Every other rule still applies.
-  reduced_bank: z.boolean().optional(),
 });
 
 // Design tracks (DESIGN_TRACKS_PLAN.md Sections 5-7). Ids: L{phase}.{n} and H{phase}.{n}; `order` is per track.
@@ -78,8 +73,8 @@ export const bankProblem = z
     difficulty: z.string().min(1),
     tier: z.number().int().min(1).max(5),
     tier_basis: z.enum(['rating', 'contest_letter', 'judgement']),
-    // For topic 7.10 the pattern is "{topic}:{pattern-id}".
-    pattern: z.string().regex(/^([0-7]\.(?:10|[1-9]):)?[a-z0-9]+(-[a-z0-9]+)*$/),
+    // For topic 7.8 the pattern is "{topic}:{pattern-id}".
+    pattern: z.string().regex(/^([0-7]\.[1-8]:)?[a-z0-9]+(-[a-z0-9]+)*$/),
     set: z.enum(['practice', 'reserved']),
     reserved_for: z.enum(RESERVED_FOR).nullable(),
     lookalike_of: z.string().nullable().default(null),
@@ -116,7 +111,7 @@ export const legacyCard = z.strictObject({
   id: slug,
   name: z.string().min(1),
   decisive_property: z.string().min(1),
-  from_theorem: z.string().regex(/^Theorem [0-7]\.\d+\.\d+$/, 'like "Theorem 1.3.1"'),
+  from_theorem: z.string().regex(/^Theorem [0-7]\.[1-8]\.\d+$/, 'like "Theorem 1.3.1"'),
   how_to_test: z.string().min(1),
   weak_signals: z.array(z.string().min(1)).min(1),
   kill_signals: z.array(z.string().min(1)).min(1),
@@ -137,7 +132,7 @@ export const card = z.strictObject({
   id: slug,
   name: nonEmpty,
   decisive_property: nonEmpty,
-  from_theorem: z.string().regex(/^[0-7]\.(?:10|[1-9])\.\d+$/, 'like "1.3.1"'),
+  from_theorem: z.string().regex(/^[0-7]\.[1-8]\.\d+$/, 'like "1.3.1"'),
   how_to_test: nonEmpty,
   constraint_shapes: z.array(nonEmpty).min(1).max(3),
   weak_signals: z.array(z.strictObject({ form: nonEmpty, shape: nonEmpty })).min(2).max(4),
@@ -189,12 +184,9 @@ export const topicFile = z.strictObject({
   // true while the per-topic pipeline (PLAN.md Section 13) is under way: count rules are skipped
   // and the lesson shows a draft notice. Removed at step 10.
   draft: z.boolean().default(false),
-  // 'notes' = the lesson is written in the owner's notebook form (Section 6A of PLAN.md); lesson-text rules differ.
-  format: z.enum(['template', 'notes']).default('template'),
-  notes_v2: z.boolean().optional(),
   // Revision 2: every earlier topic this lesson relies on; rendered by TopicHeader and WhatYouNeed.
   uses: z.array(z.strictObject({ topic: topicId, what: z.string().min(1) })).optional(),
-  theorems: z.array(z.strictObject({ id: z.string().regex(/^[0-7]\.(?:10|[1-9])\.\d+$/), title: z.string().min(1), plain_words: z.string().min(1), code: z.string().min(1) })).optional(),
+  theorems: z.array(z.strictObject({ id: z.string().regex(/^[0-7]\.[1-8]\.\d+$/), title: z.string().min(1), plain_words: z.string().min(1), code: z.string().min(1) })).optional(),
   cards: z.array(z.union([card, legacyCard])),
   problems: z.array(topicProblem),
   drill: z.array(
@@ -230,9 +222,6 @@ export const topicFile = z.strictObject({
     over: z.array(z.strictObject({ topic: topicId.optional(), card: slug, because: z.string().min(1) })),
   })),
   glossary_added: z.array(z.string().min(1)),
-  // Optional "Read one accepted solution" prompt (CURRICULUM_GAPS_PLAN.md Section 6, item 5): shown in the log panel of
-  // a solved problem of this topic. Exactly three questions; allowed from Phase 3 onwards (checked in validate-drills.mjs).
-  read_solution: z.strictObject({ questions: z.tuple([z.string().min(1), z.string().min(1), z.string().min(1)]) }).optional(),
 });
 
 // src/data/glossary.yaml (PLAN.md Section 5.1).
@@ -243,41 +232,6 @@ export const glossaryEntry = z.strictObject({
   topic: topicId,
 });
 export const glossaryFile = z.array(glossaryEntry);
-
-// src/data/drills.yaml: implementation drills (CURRICULUM_GAPS_PLAN.md Section 6, item 1). Not topics.
-export const implDrill = z.strictObject({
-  id: slug,
-  title: z.string().min(1),
-  topic: topicId,
-  minutes: z.number().int().min(3).max(5),
-  unit: z.string().regex(/^\d+\.\d+\/[a-z0-9-]+$/, 'code unit like "0.1/drill-read-eof"'),
-  task: z.string().min(1),
-  check: z.array(z.string().min(1)).min(2).max(4),
-  bug: z.string().min(1),
-});
-export const drillsFile = z.array(implDrill);
-
-// src/data/sets/*.yaml: contest-practice problem sets that are not topics (CURRICULUM_GAPS_PLAN.md Section 6, items 2 and 3).
-// `source_check: api` marks a Codeforces problem whose statement could not be opened (the summary is recalled, shown with a dagger).
-const setProblemBase = {
-  id: z.string().min(1),
-  source: z.enum(SOURCES),
-  title: z.string().min(1),
-  url: z.string().url(),
-  difficulty: z.string().min(1),
-  summary: z.string().min(1),
-  checked_on: isoDate,
-  source_check: z.enum(['page', 'api']).default('page'),
-};
-export const volumeProblem = z.strictObject({ ...setProblemBase, topic: topicId });
-export const volumeSetFile = z.strictObject({ id: z.literal('volume-0'), title: z.string().min(1), rating: z.string().min(1), problems: z.array(volumeProblem) });
-export const bridgeProblem = z.strictObject({
-  ...setProblemBase,
-  have: z.string().min(1),                  // the known tool, in words
-  have_topics: z.array(topicId).min(1),     // topics of Phase 4 or earlier that supply it
-  new_idea: z.string().min(1),              // the one step beyond, one line
-});
-export const bridgeSetFile = z.strictObject({ id: z.literal('bridge-4-5'), title: z.string().min(1), rating: z.string().min(1), problems: z.array(bridgeProblem) });
 
 // ---- Design-track data files (DESIGN_TRACKS_PLAN.md Sections 3, 7.4, 7.5, 10.7) ----
 export const designConfig = z.strictObject({

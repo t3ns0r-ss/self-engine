@@ -13,8 +13,7 @@ import { parse } from 'yaml';
 // links to its problem bank page and carries a "soon" badge. data-order lets the browser add
 // a "later" badge to topics after the learner's current topic (see src/styles/later-badge.js).
 const allRows = parse(readFileSync('./src/data/curriculum.yaml', 'utf8'));
-// Draft rows (CURRICULUM_GAPS_PLAN.md) have no pages yet; live topics are numbered 1..n like data.ts does.
-const curriculum = allRows.filter((x) => x.track === 'cp' && !x.draft).map((x, i) => ({ ...x, order: i + 1 }));
+const curriculum = allRows.filter((x) => x.track === 'cp');
 // GitHub Pages serves the site under /<repo>/; BASE_PATH is set by the Pages workflow.
 const base = process.env.BASE_PATH || '/';
 const PHASES = ['Foundations', 'Array techniques', 'Mathematics I', 'Recursion to dynamic programming', 'Graphs', 'Range data structures', 'Strings', 'Integration'];
@@ -27,8 +26,8 @@ const phaseGroups = PHASES.map((name, phase) => {
     const lesson = existsSync(`${dir}/${dash(t.id)}-${t.slug}.mdx`);
     items.push({
       label: `${t.id} ${t.title}`,
-      // 7.10 has no practice set, so before its lesson exists it points at the bank overview.
-      link: lesson ? `/phase-${phase}/${dash(t.id)}-${t.slug}/` : t.id === '7.10' ? '/bank/' : `/bank/${dash(t.id)}/`,
+      // 7.8 has no practice set, so before its lesson exists it points at the bank overview.
+      link: lesson ? `/phase-${phase}/${dash(t.id)}-${t.slug}/` : t.id === '7.8' ? '/bank/' : `/bank/${dash(t.id)}/`,
       attrs: { 'data-order': String(t.order), 'data-topic': t.id },
       ...(lesson ? {} : { badge: { text: 'soon', variant: 'note' } }),
     });
@@ -97,10 +96,6 @@ export default defineConfig({
         { label: 'Problems', link: '/problems/' },
         { label: 'Problem bank', link: '/bank/' },
         { label: 'Contest log', link: '/contests/' },
-        { label: 'Contest strategy', link: '/contest-strategy/' },
-        { label: 'Implementation drills', link: '/drills/' },
-        { label: 'Volume set', link: '/volume/' },
-        { label: 'Bridge set', link: '/bridge/' },
         { label: 'Progress', link: '/progress/' },
         { label: 'Profiles', link: '/profiles/' },
       ],

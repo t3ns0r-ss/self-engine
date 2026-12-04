@@ -1,64 +1,56 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+vector<int> moOrder(const vector<array<int, 2>>& queries, int n) {
+    int B = max(1, (int)(n / sqrt((double)max<size_t>(1, queries.size()))));
+    vector<int> order(queries.size());
+    iota(order.begin(), order.end(), 0);
+    sort(order.begin(), order.end(), [&](int x, int y) {
+        int bx = queries[x][0] / B, by = queries[y][0] / B;
+        if (bx != by) return bx < by;
+        return bx % 2 == 0 ? queries[x][1] < queries[y][1] : queries[x][1] > queries[y][1];
+    });
+    return order;
+}
+
 // snippet:begin
-// Theorem 5.4.4. For every rectangle {a, b, c, d} (the points with a <= x <= b and c <= y <= d), count the points inside.
-// Offline: G(X, Y) = number of points with x <= X and y <= Y is read from a Fenwick tree while X increases.
-vector<int> countInRectangles(vector<pair<int, int>> points, const vector<array<int, 4>>& rects) {
-    vector<int> ys;
-    for (auto& p : points) ys.push_back(p.second);
-    sort(ys.begin(), ys.end());
-    ys.erase(unique(ys.begin(), ys.end()), ys.end());
-    vector<int> tree(ys.size() + 1, 0);  // Fenwick tree over the ranks of the y values
-    auto rank = [&](int y) { return int(upper_bound(ys.begin(), ys.end(), y) - ys.begin()); };  // distinct y values <= y
-    vector<array<int, 4>> queries;  // {X, Y, sign, rectangle}: G(X, Y) is added to or subtracted from that rectangle
-    for (int i = 0; i < (int)rects.size(); i++) {
-        auto [a, b, c, d] = rects[i];
-        queries.insert(queries.end(), {{b, d, +1, i}, {a - 1, d, -1, i}, {b, c - 1, -1, i}, {a - 1, c - 1, +1, i}});
-    }
-    sort(points.begin(), points.end());
-    sort(queries.begin(), queries.end());
-    vector<int> answer(rects.size(), 0);
-    size_t next = 0;
-    for (auto& [X, Y, sign, i] : queries) {
-        for (; next < points.size() && points[next].first <= X; next++)  // x <= X: points with x == X come first
-            for (int k = rank(points[next].second); k < (int)tree.size(); k += k & -k) tree[k]++;
-        int sum = 0;
-        for (int k = rank(Y); k > 0; k -= k & -k) sum += tree[k];
-        answer[i] += sign * sum;
+// Theorem 5.4.4. Mo's algorithm for the number of different values in a[l..r] (0-based). The window [l, r] starts empty (r = l - 1).
+vector<int> distinctByMo(const vector<int>& a, const vector<array<int, 2>>& queries) {
+    vector<int> cnt(*max_element(a.begin(), a.end()) + 1, 0), answer(queries.size());
+    int l = 0, r = -1, distinct = 0;  // the window holds a[l..r]; distinct is the answer for it
+    auto add = [&](int i) { distinct += cnt[a[i]]++ == 0; };
+    auto remove = [&](int i) { distinct -= --cnt[a[i]] == 0; };
+    for (int q : moOrder(queries, a.size())) {
+        auto [ql, qr] = queries[q];
+        while (l > ql) add(--l);  // grow first, so that the window never has a negative length
+        while (r < qr) add(++r);
+        while (l < ql) remove(l++);
+        while (r > qr) remove(r--);
+        answer[q] = distinct;
     }
     return answer;
 }
 // snippet:end
 
-vector<int> byLoops(const vector<pair<int, int>>& points, const vector<array<int, 4>>& rects) {
-    vector<int> answer;
-    for (auto& [a, b, c, d] : rects) {
-        int count = 0;
-        for (auto& [x, y] : points) count += (a <= x && x <= b && c <= y && y <= d);
-        answer.push_back(count);
-    }
-    return answer;
-}
-
 int main() {
-    vector<pair<int, int>> pts = {{1, 1}, {2, 3}, {3, 2}, {3, 3}};
-    vector<array<int, 4>> rects = {{1, 3, 2, 3}, {3, 3, 3, 3}, {4, 5, 0, 5}, {1, 3, 1, 3}};
-    auto got = countInRectangles(pts, rects);
-    cout << "points (1,1) (2,3) (3,2) (3,3)\n";
-    cout << "rectangle x 1..3, y 2..3: " << got[0] << "\n";
-    cout << "rectangle x 3..3, y 3..3: " << got[1] << "\n";
-    cout << "rectangle x 4..5, y 0..5: " << got[2] << "\n";
-    cout << "rectangle x 1..3, y 1..3: " << got[3] << "\n";
-    // Check against loops on every set of 4 points in a 3 x 3 grid (repeats allowed) with every rectangle in 1..3.
-    vector<array<int, 4>> all;
-    for (int a = 1; a <= 3; a++)
-        for (int b = a; b <= 3; b++)
-            for (int c = 1; c <= 3; c++)
-                for (int d = c; d <= 3; d++) all.push_back({a, b, c, d});
-    for (int mask = 0; mask < 9 * 9 * 9 * 9; mask++) {
-        vector<pair<int, int>> p;
-        for (int t = 0, m = mask; t < 4; t++, m /= 9) p.push_back({m % 9 / 3 + 1, m % 3 + 1});
-        if (countInRectangles(p, all) != byLoops(p, all)) return 1;
+    vector<int> a = {1, 2, 1, 3, 2, 2, 4, 1};
+    vector<array<int, 2>> queries = {{0, 3}, {1, 4}, {2, 2}, {0, 7}, {5, 6}, {3, 7}};
+    cout << "distinct:";
+    for (int x : distinctByMo(a, queries)) cout << ' ' << x;
+    cout << "\n";
+    // Check against: a set of the range, on random arrays and queries.
+    mt19937 rng(8);
+    for (int round = 0; round < 3000; round++) {
+        int n = rng() % 12 + 1, q = rng() % 12 + 1;
+        vector<int> w(n);
+        for (int& x : w) x = rng() % 5;
+        vector<array<int, 2>> qs(q);
+        for (auto& x : qs) {
+            x[0] = rng() % n, x[1] = rng() % n;
+            if (x[0] > x[1]) swap(x[0], x[1]);
+        }
+        vector<int> got = distinctByMo(w, qs);
+        for (int i = 0; i < q; i++)
+            if ((int)set<int>(w.begin() + qs[i][0], w.begin() + qs[i][1] + 1).size() != got[i]) return 1;
     }
 }

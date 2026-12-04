@@ -17,7 +17,7 @@ export const PLATFORM = {
     url: null,
     urlPattern: (m) => new RegExp(`^https://atcoder\\.jp/contests/[a-z0-9-]+/tasks/${m[1]}$`),
     difficulty: /^(-?\d+|—)$/,
-    bases: ['contest_letter', 'judgement'],
+    bases: ['rating', 'contest_letter', 'judgement'],
   },
   cses: {
     id: /^cses-(\d+)$/,
@@ -29,7 +29,7 @@ export const PLATFORM = {
     id: /^lc-([a-z0-9]+(?:-[a-z0-9]+)*)$/,
     url: (m) => `https://leetcode.com/problems/${m[1]}/`,
     difficulty: /^(Easy|Medium|Hard)$/,
-    bases: ['judgement'],
+    bases: ['rating', 'judgement'],
   },
 };
 
@@ -193,10 +193,10 @@ export function validateAll({ curriculum, patterns, banks, notes }) {
       // Newer sources (FILL_SHORT_TOPICS_PLAN.md Sections 1.2, 1.3 and 6).
       if (p.source === 'codeforces' && /^\d+$/.test(p.difficulty) && Number(p.difficulty) > CF_CEILING[t.phase])
         err(F, `${P}: rating ${p.difficulty} is above the phase ${t.phase} ceiling ${CF_CEILING[t.phase]}`);
-      if (p.source === 'atcoder' && /^ac-a[rg]c/.test(p.id) && p.tier_basis !== 'judgement')
+      if (p.source === 'atcoder' && /^ac-a[rg]c/.test(p.id) && p.tier_basis === 'contest_letter')
         err(F, `${P}: ARC and AGC problems need tier_basis: judgement`);
-      if (p.source === 'atcoder' && /^ac-abc\d+_[fg]$/.test(p.id) && p.tier < 4) err(F, `${P}: ABC F and G problems are tier 4 or 5`);
-      if (p.source === 'leetcode' && p.difficulty === 'Hard' && p.tier < 3) err(F, `${P}: LeetCode Hard problems are tier 3 or higher`);
+      if (p.source === 'atcoder' && p.tier_basis !== 'rating' && /^ac-abc\d+_[fg]$/.test(p.id) && p.tier < 4) err(F, `${P}: ABC F and G problems are tier 4 or 5`);
+      if (p.source === 'leetcode' && p.tier_basis !== 'rating' && p.difficulty === 'Hard' && p.tier < 3) err(F, `${P}: LeetCode Hard problems are tier 3 or higher`);
 
       // 6. Techniques never later than this topic; contain the topic itself unless the problem
       // is an intentional earlier-topic partner (later_drill, lookalike).

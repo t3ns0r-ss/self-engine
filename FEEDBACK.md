@@ -12,7 +12,7 @@ Write items in the format below (PLAN.md Section 16.3). The agent reads this fil
 
 <!--
 2026-12-05 review of the CP track (Phases 0–7) from a trainer's point of view. Items are in priority order: work on them top to bottom.
-Items 1–3 fix correctness and problem quality, 4–11 change the method and the earlier phases, and 12–14 add the missing harder topics.
+Items 1–3 fix correctness and problem quality, 4–11 change the method and the earlier phases, and 12 is the revised topic list (new cards, new topics, Phases 8 and 9).
 Each new topic below must follow PLAN.md exactly like the existing ones (strict dependency order, tested code, purity notes, ladder, drill, checkpoint, reviews).
 -->
 
@@ -76,55 +76,68 @@ Each new topic below must follow PLAN.md exactly like the existing ones (strict 
 - What: Add a placement test before Phase 0: 20 random Codeforces problems rated 800–1000 from the reserved sets. If at least 16 are solved, each in under 15 minutes, the learner may mark the Phase 0 ladders as skipped and do only the stress-testing section (item above), the I/O and overflow parts of 0.1, and the Phase 0 exam.
 - Status: open
 
-## 2026-12-05 — curriculum: missing topics in Phases 1–4
+## 2026-12-05 — curriculum: revised topic list (checked against progvar.fun)
 - Type: missing
-- Where: curriculum and the lessons named below
-- What: These topics come up often in Codeforces rounds up to about 2000 and are not taught anywhere:
-  - **Ternary search** (maximum of a unimodal function, integer and real versions): new card in 1.4.
-  - **Interactive problems** (flushing output, reading the judge's answers, the query budget as the limit that decides the method, often binary search): new section in 0.1 for the format and a card in 1.4 for the query budget.
-  - **Integer geometry** (vectors, cross product, orientation, segment intersection, polygon area by the shoelace formula, Pick's theorem, all in integers): new topic 2.5, requires 0.4.
-  - **Permutations as cycles and functional graphs** (cycle decomposition, the number of swaps to sort, a graph where each node has one outgoing edge: tail and cycle, k-th successor): new topic after 4.2, requires 4.1.
-  - **Expected value DP** (dp over states with probabilities, expected steps to reach a state): new card in 3.5, after 2.4.
-- Status: open
+- Where: `src/data/curriculum.yaml`, the lessons named below, and the "What this topic does not cover" lists
+- What: The CP curriculum was compared with the problem sets on progvar.fun (about 200 topic sets; its contest sets were left out). This item replaces the earlier lists of missing topics. Rules for every change below:
+  - Keep strict dependency order (PLAN.md Section 0). New topics get new ids and an `order` that puts them where stated; do not renumber existing topics.
+  - Several lessons now say a topic is "not part of this course" (2.1: totient, Chinese remainder theorem, Möbius, Miller–Rabin, Pollard's rho; 2.2: Chinese remainder theorem, discrete logarithm; 2.3: Lucas, Catalan, Burnside, generating functions; 2.4: Markov chains; 3.7: broken profile DP). When a topic is added, change those lines to name the topic that now covers it.
+  - progvar.fun's sets are a good source of candidate problems for the bank (most link to Codeforces, AtCoder or CSES). Every problem taken from them still goes through the normal checks (open the statement, write the note, prove topic purity).
 
-## 2026-12-05 — curriculum: new Phase 8 (towards Candidate Master, 2100–2400)
-- Type: missing
-- Where: curriculum, new phase after Phase 7
-- What: Add Phase 8 "Advanced techniques" with the topics below, in this order, each with its `requires`. Same lesson template, ladders, drills, checkpoint and a phase exam. Move topic 7.8 (recognition) to the end of Phase 8 and include the new topics in it.
-  - 8.1 XOR basis (linear basis over GF(2)): max XOR subset, count of reachable XOR values. Requires 1.7.
-  - 8.2 Small-to-large merging and DSU on tree ("sack"): merging sets, answering subtree queries in O(n log n). Requires 4.5, 0.6.
-  - 8.3 Heavy-light decomposition: path queries and updates with a segment tree. Requires 4.6, 5.3.
-  - 8.4 Centroid decomposition: counting paths with a property, nearest marked node. Requires 4.5.
-  - 8.5 Euler paths and circuits (Hierholzer's algorithm), including on directed graphs. Requires 4.2.
-  - 8.6 2-SAT through strongly connected components. Requires 4.7.
-  - 8.7 Bipartite matching (Kuhn's algorithm, König's theorem) and maximum flow (Dinic's algorithm) with minimum cut. Requires 4.1.
-  - 8.8 Number theory II: Chinese remainder theorem, Lucas's theorem, multiplicative functions, Möbius inversion, Catalan numbers. Requires 2.3.
-  - 8.9 Gaussian elimination (modulo a prime and over XOR). Requires 2.2, 8.1.
-  - 8.10 DP optimisations: divide and conquer optimisation, Knuth's optimisation, convex hull trick and Li Chao tree. Requires 3.6, 2.5 (integer geometry), 5.3.
-  - 8.11 Implicit treap (split and merge, range reverse). Requires 5.3.
-  - 8.12 Persistent segment tree (k-th smallest in a range, queries on old versions). Requires 5.3.
-  - 8.13 Offline techniques: DSU with rollback, offline dynamic connectivity, parallel binary search, CDQ divide and conquer. Requires 4.4, 5.2, 1.4.
-  - 8.14 Strings II: Manacher's algorithm, Aho–Corasick automaton. Requires 6.2, 6.3.
-  - 8.15 SOS DP (sum over subsets) and bitset speed-ups. Requires 3.7.
-  Target band 2100–2400. Problem sources in order of preference: CSES (Advanced Techniques, Additional Problems sections), Codeforces, AtCoder ABC F/G and ARC.
-- Status: open
+  **A. New cards or sections in existing topics**
+  - 1.4: ternary search (integer and real, unimodal functions); interactive problems and the query budget (the input/output format goes in 0.1).
+  - 1.5: a third proof style, the structural argument (describe the shape every optimal answer must have, then search only that shape), next to the exchange argument and "greedy stays ahead".
+  - 2.1: Euler's totient function (formula, sieve, counting coprime numbers); the harmonic lemma (⌊n/i⌋ takes O(√n) distinct values; looping over multiples of every i costs O(n log n)); check that the divisor sieve is taught as a template.
+  - 2.2: Bézout's lemma and the Chinese remainder theorem (built on extended Euclid from 2.1).
+  - 2.3: Fibonacci, Catalan, Stirling numbers of the second kind and Bell numbers.
+  - 2.4: basic probability (independent events, conditional probability) and Markov chains (expected steps by a system of equations or by DP on states).
+  - 3.2 / 3.5: DP tricks as cards: presorting the items so a simple order exists, and precalculation ("double DP", one DP feeding another).
+  - 5.2: orthogonal range queries (2D points, answered offline with sorting and a Fenwick tree).
+  - 5.4: check that square-root discrimination (treat "heavy" items above a threshold differently from "light" ones) has its own card.
+  - 7.1: subtree convolution (tree knapsack, with the O(n²) bound from merging by subtree sizes).
+  - 7.5: winning and losing positions as a card of its own, and strategy stealing.
+  - The Phase 1–4 items from the earlier review stay: permutations as cycles and functional graphs (new topic after 4.2), expected value DP (card in 3.5).
 
-## 2026-12-05 — curriculum: new Phase 9 (towards Master, 2400+)
-- Type: missing
-- Where: curriculum, new phase after Phase 8
-- What: Optional, lower priority than everything above. Add Phase 9 for after the learner reaches Candidate Master:
-  - 9.1 FFT and NTT (fast Fourier transform, number-theoretic transform): polynomial multiplication, counting sums. Requires 2.2.
-  - 9.2 Suffix automaton. Requires 6.4.
-  - 9.3 Minimum-cost maximum flow. Requires 8.7, 4.3.
-  - 9.4 Segment tree beats and other advanced segment tree tricks (segment tree on a Fenwick, merging segment trees). Requires 8.12.
-  - 9.5 Link-cut tree, or dynamic trees. Requires 8.11.
-  - 9.6 Convex hull and half-plane intersection. Requires 2.5.
-  - 9.7 Game theory II: games on graphs with draws (retrograde analysis), misère games. Requires 7.5.
-  Target band 2400–2700. Write the phase intro and exam the same way as the others.
-- Status: open
+  **B. New topics in Phases 2–7**
+  - 2.5 Integer geometry: points and vectors, dot and cross product, orientation, segment intersection, point in polygon, polygon area by the shoelace formula, Pick's theorem, all in integers. Requires 0.4.
+  - Divide and conquer, right after 3.1: split, solve halves, combine; counting inversions with merge sort; closest pair of points. Requires 3.1, 1.1, 2.5.
+  - Broken profile DP, right after 3.7: tiling a grid row by row with the boundary as a bitmask. Requires 3.7.
+  - Order statistics, after 5.2: `nth_element`, the k-th element with two heaps, by Fenwick tree descent and with the GNU policy-based ordered set. Requires 0.6, 5.2.
+  - Data structure techniques, after 5.4: combining two structures, amortized analysis (potential argument), "global deltaing" (keep one global offset instead of updating every element), DFS with backup and restore (change the state on the way down and undo it on the way up). Requires 5.2, 4.5.
+  - DP state design, before 7.3: flatten the memo, eliminate dependent parameters, skip useless states, rotate the recurrence, and solution bag optimization (read progvar.fun's set of that name for the exact meaning before writing the lesson). Requires 3.2–3.8.
 
-## 2026-12-05 — site focus
-- Type: other
-- Where: sidebar
-- What: The LLD and HLD tracks share the sidebar with the CP track, and most of their entries are marked "soon". Put the CP track first and collapse the LLD and HLD groups by default, so the CP sidebar shows only CP.
+  **C. Phase 8: towards Candidate Master (band 2100–2400).** Same lesson template, ladders, drills, checkpoint and phase exam. Move topic 7.8 (recognition) to the end of Phase 8 and include the new topics in it.
+  - 8.1 XOR basis (linear basis over GF(2)). Requires 1.7.
+  - 8.2 Small-to-large merging and DSU on tree ("sack"). Requires 4.5, 0.6.
+  - 8.3 Heavy-light decomposition. Requires 4.6, 5.3.
+  - 8.4 Tree centroids and centroid decomposition. Requires 4.5.
+  - 8.5 Tree isomorphism by hashing rooted trees. Requires 4.5, 6.1.
+  - 8.6 Euler paths and circuits (Hierholzer), and the Chinese postman problem. Requires 4.2, 4.3.
+  - 8.7 2-SAT through strongly connected components. Requires 4.7.
+  - 8.8 Network flows: maximum flow (Dinic), minimum cut, bipartite matching (Kuhn, König's theorem, Hall's theorem). Requires 4.1.
+  - 8.9 Number theory II: Lucas's theorem, multiplicative functions and the linear sieve, Möbius inversion. Requires 2.3.
+  - 8.10 Linear algebra: Gaussian elimination modulo a prime and over XOR. Requires 2.2, 8.1.
+  - 8.11 DP optimisations: divide and conquer optimisation, Knuth's optimisation, convex hull trick and Li Chao tree. Requires 3.6, 2.5, 5.3.
+  - 8.12 Treaps (implicit keys, split and merge, range reverse); splay trees briefly. Requires 5.3.
+  - 8.13 Persistent segment tree. Requires 5.3.
+  - 8.14 Offline techniques: DSU with rollback, offline dynamic connectivity, parallel binary search, CDQ divide and conquer. Requires 4.4, 5.2, 1.4.
+  - 8.15 Strings II: Manacher's algorithm, Aho–Corasick automaton. Requires 6.2, 6.3.
+  - 8.16 SOS DP (sum over subsets), subset convolution, bitset speed-ups. Requires 3.7.
+  - 8.17 Geometry II: convex hull (Andrew's monotone chain), intersections and containment, rotating calipers. Requires 2.5.
+  - 8.18 Randomized algorithms: random shuffles, random bases for hashing, randomized checks, expected-time arguments. Requires 6.1, 2.4.
+  Sources in order of preference: progvar.fun sets for these topics, CSES (Advanced Techniques, Additional Problems), Codeforces, AtCoder ABC F/G and ARC.
+
+  **D. Phase 9: towards Master (band 2400–2700).** Optional; lower priority than everything above.
+  - 9.1 FFT and NTT (fast Fourier transform, number-theoretic transform). Requires 2.2.
+  - 9.2 Fast Walsh–Hadamard transform (XOR, AND, OR convolutions). Requires 8.16.
+  - 9.3 Generating functions, Lagrange interpolation, sums of powers (Bernoulli numbers). Requires 9.1, 2.3.
+  - 9.4 Groups and Burnside's lemma (counting up to symmetry). Requires 2.3.
+  - 9.5 Number theory III: Miller–Rabin, Pollard's rho, discrete logarithm (baby-step giant-step). Requires 2.2, 8.18.
+  - 9.6 Suffix automaton. Requires 6.4.
+  - 9.7 Minimum-cost flow and weighted bipartite matching (Hungarian algorithm). Requires 8.8, 4.3.
+  - 9.8 Advanced segment trees: segment tree beats, merging segment trees. Requires 8.13.
+  - 9.9 Link-cut trees. Requires 8.12.
+  - 9.10 Geometry III: radial (angular) sweep, half-plane intersection. Requires 8.17.
+  - 9.11 Game theory II: games on graphs with draws (retrograde analysis), misère games. Requires 7.5.
+  Left out on purpose: linear programming (progvar.fun has only 2 problems; it almost never appears on Codeforces).
 - Status: open

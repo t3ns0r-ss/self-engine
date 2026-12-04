@@ -45,7 +45,7 @@ The site is static, so GitHub Pages hosts it for free at **https://t3ns0r-ss.git
 - Internal links in components must go through `url()` from `src/lib/url.ts`, and links in MDX must be relative, so they work under `/self-engine/`. `npm run check:links` (after a build with `BASE_PATH=/self-engine/`) catches any that don't.
 
 ## Alternative: your own server
-`scripts/deploy.sh`, `.env.deploy.example`, and the Caddy and nginx examples in `deploy/` publish the same `dist/` to a server over SSH with `rsync`. Copy `.env.deploy.example` to `.env.deploy`, fill in `DEPLOY_HOST`, `DEPLOY_PATH`, and `SITE_URL`, then run `bash scripts/deploy.sh`; it uploads only if the code tests and the build pass. HTTPS is required, because the "Copy feedback" button uses the browser clipboard. An optional CI job deploys to the server on pushes to `main` when the repository variable `DEPLOY_ENABLED` is `true` and the secrets `DEPLOY_SSH_KEY`, `DEPLOY_HOST`, `DEPLOY_PATH`, and `SITE_URL` are set.
+`scripts/deploy.sh`, `.env.deploy.example`, and the Caddy and nginx examples in `deploy/` publish the same `dist/` to a server over SSH with `rsync`. Copy `.env.deploy.example` to `.env.deploy`, fill in `DEPLOY_HOST`, `DEPLOY_PATH`, and `SITE_URL`, then run `bash scripts/deploy.sh`; it uploads only if the code tests and the build pass. HTTPS is required, because the "Copy feedback" button uses the browser clipboard.
 
 ## Linking your profiles (Codeforces, AtCoder, LeetCode)
 

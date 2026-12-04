@@ -24,6 +24,7 @@ bash scripts/test_units.sh code/7.7     # compile + fixed tests + 5000 random ca
 bash tests/e2e.sh               # Playwright, ~10 min; builds twice (real site, then placeholder topic)
 npm run bank:md                 # regenerate problem-bank/*.md from src/data/bank (never hand-edit them)
 node scripts/fetch_problem.mjs <id>     # read a problem statement (ids like lc-slug, ac-abc123_a, cses-1234)
+node scripts/lab_fetch_cf.mjs --list     # Codeforces ids with an unverified statement; run the fetch mode on the lab server (see the file header)
 ```
 
 - `test_units.sh` is slow: run it in the background and poll a log. It keeps `.unit-stamps/` so unchanged units are skipped.

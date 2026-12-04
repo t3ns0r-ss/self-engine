@@ -8,11 +8,11 @@ import LogPanel from './LogPanel';
 import PlatformBadge from './PlatformBadge';
 
 export type LadderProblem = {
-  id: string; title: string; url: string; source: string; difficulty: string;
+  id: string; title: string; url: string; source: string; difficulty: string; unverified?: boolean;
   rung: number; twist: string; summary: string; hints: string[]; editorial_url: string | null;
 };
 export type LadderGroup = { card: { id: string; name: string }; problems: LadderProblem[] };
-export type ExtraProblem = { id: string; title: string; url: string; source: string; difficulty: string; tier: number; pattern: string };
+export type ExtraProblem = { id: string; title: string; url: string; source: string; difficulty: string; unverified?: boolean; tier: number; pattern: string };
 
 function Hints({ p, log, budget }: { p: LadderProblem; log?: ProblemLog; budget: string }) {
   const opened = log?.hintsOpened ?? 0;
@@ -66,7 +66,7 @@ export default function LadderIsland({ groups, more, budget }: { groups: LadderG
                   <header>
                     <span className="rung">Rung {p.rung}</span>{' '}
                     <a href={p.url} target="_blank" rel="noopener noreferrer">{p.title}</a>{' '}
-                    <PlatformBadge source={p.source} /> <span className="muted">{p.difficulty}</span>
+                    <PlatformBadge source={p.source} unverified={p.unverified} /> <span className="muted">{p.difficulty}</span>
                   </header>
                   <p><strong>New twist:</strong> {p.twist}</p>
                   <p>{p.summary}</p>
@@ -90,7 +90,7 @@ export default function LadderIsland({ groups, more, budget }: { groups: LadderG
           <ul className="more-practice">
             {more.map((p) => (
               <li key={p.id} className={st(p.id).status ? `status-${st(p.id).status}` : undefined}>
-                <a href={p.url} target="_blank" rel="noopener noreferrer">{p.title}</a> <PlatformBadge source={p.source} /> {p.difficulty} · tier {p.tier} · {p.pattern}
+                <a href={p.url} target="_blank" rel="noopener noreferrer">{p.title}</a> <PlatformBadge source={p.source} unverified={p.unverified} /> {p.difficulty} · tier {p.tier} · {p.pattern}
                 {st(p.id).status ? ` · ${STATUS_LABELS[st(p.id).status!]}` : ''}
               </li>
             ))}

@@ -62,7 +62,7 @@ export type TopicFile = {
 export type GlossaryEntry = { term: string; expansion?: string; definition: string; topic: string };
 
 /** A topic problem joined with its bank record: the one source of title, URL, and difficulty. */
-export type FullProblem = TopicProblem & Pick<BankProblem, 'source' | 'title' | 'url' | 'difficulty' | 'techniques' | 'checked_on'> & { topic: string };
+export type FullProblem = TopicProblem & Pick<BankProblem, 'source' | 'title' | 'url' | 'difficulty' | 'techniques' | 'checked_on'> & { unverified?: boolean } & { topic: string };
 
 export type SiteData = {
   curriculum: Topic[];
@@ -112,7 +112,7 @@ export function problemsOf(data: SiteData, topic: string, roles: Role[]): FullPr
     .filter((p) => roles.includes(p.role))
     .map((p) => {
       const b = data.bankById.get(p.id)!;
-      return { ...p, topic, source: b.source, title: b.title, url: b.url, difficulty: b.difficulty, techniques: b.techniques, checked_on: b.checked_on };
+      return { ...p, topic, source: b.source, title: b.title, url: b.url, difficulty: b.difficulty, techniques: b.techniques, checked_on: b.checked_on, unverified: b.source_check === 'api' };
     });
 }
 

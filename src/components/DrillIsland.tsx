@@ -6,7 +6,7 @@ import { useCompromised, useSync } from '../lib/sync/useStatuses';
 import PlatformBadge from './PlatformBadge';
 
 export type DrillItem = {
-  id: string; title: string; url: string; source: string; difficulty: string; summary: string;
+  id: string; title: string; url: string; source: string; difficulty: string; unverified?: boolean; summary: string;
   answer: string; answerName: string; property: string; why: string;
 };
 export type CardOption = { value: string; label: string };
@@ -20,7 +20,7 @@ function Item({ item, state, options, bad }: { item: DrillItem; state?: DrillSta
   return (
     <li className={revealed ? (right ? 'drill-right' : 'drill-wrong') : undefined}>
       <p>
-        <a href={item.url} target="_blank" rel="noopener noreferrer">{item.title}</a> <PlatformBadge source={item.source} />{' '}
+        <a href={item.url} target="_blank" rel="noopener noreferrer">{item.title}</a> <PlatformBadge source={item.source} unverified={item.unverified} />{' '}
         <span className="muted">{item.difficulty}</span>
       </p>
       <p>{item.summary}</p>

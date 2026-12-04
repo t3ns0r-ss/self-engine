@@ -6,7 +6,7 @@ import { useSync } from '../lib/sync/useStatuses';
 import PlatformBadge from './PlatformBadge';
 
 export type ExamProblem = {
-  id: string; title: string; url: string; source: string; difficulty: string;
+  id: string; title: string; url: string; source: string; difficulty: string; unverified?: boolean;
   /** Remediation map: where to go back to after a miss. */
   topic: string; topicTitle: string; cardName: string; theorem: string; cardsHref: string;
 };
@@ -100,7 +100,7 @@ export default function ExamIsland({ phase, hours, problems }: { phase: string; 
     <ol>
       {problems.map((p) => (
         <li key={p.id}>
-          <a href={p.url} target="_blank" rel="noopener noreferrer">{p.title}</a> <PlatformBadge source={p.source} /> <span className="muted">{p.difficulty}</span>
+          <a href={p.url} target="_blank" rel="noopener noreferrer">{p.title}</a> <PlatformBadge source={p.source} unverified={p.unverified} /> <span className="muted">{p.difficulty}</span>
           {note(p.id)}
         </li>
       ))}

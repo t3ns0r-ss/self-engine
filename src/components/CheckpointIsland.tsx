@@ -6,7 +6,7 @@ import { useCompromised, useSync } from '../lib/sync/useStatuses';
 import { url } from '../lib/url';
 import PlatformBadge from './PlatformBadge';
 
-export type CheckpointProblem = { id: string; title: string; url: string; source: string; difficulty: string };
+export type CheckpointProblem = { id: string; title: string; url: string; source: string; difficulty: string; unverified?: boolean };
 
 const fmt = (ms: number) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -110,7 +110,7 @@ export default function CheckpointIsland({ topic, minutes, problems, drill }: {
     <ol>
       {problems.map((p) => (
         <li key={p.id}>
-          <a href={p.url} target="_blank" rel="noopener noreferrer">{p.title}</a> <PlatformBadge source={p.source} /> <span className="muted">{p.difficulty}</span>
+          <a href={p.url} target="_blank" rel="noopener noreferrer">{p.title}</a> <PlatformBadge source={p.source} unverified={p.unverified} /> <span className="muted">{p.difficulty}</span>
           {note(p.id)}
         </li>
       ))}

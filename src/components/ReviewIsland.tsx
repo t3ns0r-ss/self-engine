@@ -8,7 +8,7 @@ import { useStore } from '../lib/useStore';
 import LogPanel from './LogPanel';
 import PlatformBadge from './PlatformBadge';
 
-export type ReviewProblem = { id: string; title: string; url: string; source: string; difficulty: string; summary: string; card: string; property: string };
+export type ReviewProblem = { id: string; title: string; url: string; source: string; difficulty: string; unverified?: boolean; summary: string; card: string; property: string };
 
 export default function ReviewIsland({ topic, set, problems }: { topic: string; set: 1 | 2 | 3; problems: ReviewProblem[] }) {
   const passed = useStore(() => getTopics()[topic]?.checkpointPassedOn ?? null, null);
@@ -39,7 +39,7 @@ export default function ReviewIsland({ topic, set, problems }: { topic: string; 
         return (
           <article key={p.id} className={`ladder-item${st(p.id).status ? ` status-${st(p.id).status}` : ''}`}>
             <header>
-              <a href={p.url} target="_blank" rel="noopener noreferrer">{p.title}</a> <PlatformBadge source={p.source} /> <span className="muted">{p.difficulty}</span>
+              <a href={p.url} target="_blank" rel="noopener noreferrer">{p.title}</a> <PlatformBadge source={p.source} unverified={p.unverified} /> <span className="muted">{p.difficulty}</span>
             </header>
             <p>{p.summary}</p>
             {bad.has(p.id) && <p className="notice">{COMPROMISED_NOTE(entry(p.id)?.firstAc ?? null)}</p>}

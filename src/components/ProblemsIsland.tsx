@@ -87,6 +87,20 @@ export default function ProblemsIsland({ rows, order, titles = {} }: { rows: Ind
   );
   const uniq = (k: 'source' | 'topic' | 'role') => [...new Set(rows.map((r) => r[k]))];
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const profiles = useStore(getProfiles, {});
+  const [refreshing, setRefreshing] = useState(false);
+  // Choosing a topic re-fetches the submissions of every linked account, so the statuses shown are current.
+  async function pickTopic(e: { target: { value: string } }) {
+    set('topic')(e);
+    if (!e.target.value || (!profiles.codeforces && !profiles.atcoder)) return;
+    setRefreshing(true);
+    try {
+      if (profiles.codeforces) await syncPlatform('cf');
+      if (profiles.atcoder) await syncPlatform('ac');
+    } finally {
+      setRefreshing(false);
+    }
+  }
 
   if (!rows.length) return <p>No problems yet. They appear here as the problem bank fills.</p>;
   return (
@@ -95,14 +109,14 @@ export default function ProblemsIsland({ rows, order, titles = {} }: { rows: Ind
       <div className="filters">
         <input aria-label="Search" placeholder="Search" value={f.q} onChange={set('q')} />
         <select aria-label="Platform" value={f.source} onChange={set('source')}><option value="">All platforms</option>{uniq('source').map((s) => <option key={s} value={s}>{s}</option>)}</select>
-        <select aria-label="Topic" value={f.topic} onChange={set('topic')}><option value="">All topics</option>{uniq('topic').sort((a, b) => order[a] - order[b]).map((s) => <option key={s} value={s}>{s} {titles[s] ?? ''}</option>)}</select>
+        <select aria-label="Topic" value={f.topic} onChange={pickTopic}><option value="">All topics</option>{uniq('topic').sort((a, b) => order[a] - order[b]).map((s) => <option key={s} value={s}>{s} {titles[s] ?? ''}</option>)}</select>
         <select aria-label="Role" value={f.role} onChange={set('role')}><option value="">All roles</option>{uniq('role').map((s) => <option key={s} value={s}>{ROLE_LABEL[s]}</option>)}</select>
         <select aria-label="Status" value={f.status} onChange={set('status')}>
           <option value="">Any status</option><option value="none">Not started</option>
           {Object.entries(STATUS_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
       </div>
-      <p className="muted">{visible.length} shown{hiddenCount ? `; ${hiddenCount} hidden until their topic's checkpoint is passed` : ''}.</p>
+      <p className="muted" role="status">{refreshing ? 'Refreshing statuses… ' : ''}{visible.length} shown{hiddenCount ? `; ${hiddenCount} hidden until their topic's checkpoint is passed` : ''}.</p>
       <div className="table-scroll">
         <table className="bank-table">
           <thead><tr>{th('title', 'Problem')}{th('source', 'Platform')}{th('difficulty', 'Difficulty')}{th('topic', 'Topic')}{th('role', 'Role')}{th('cardName', 'Card')}{th('status', 'Status')}</tr></thead>

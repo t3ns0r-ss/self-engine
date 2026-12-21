@@ -1,4 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { getProfiles } from '../lib/sync/store';
+import { linkAtCoder, linkCodeforces, syncPlatform } from '../lib/sync/runner';
+import { url } from '../lib/url';
 import { STATUS_LABELS, getTopics } from '../lib/storage';
 import { useStatuses } from '../lib/sync/useStatuses';
 import StatusChip from './StatusChip';
@@ -11,7 +14,52 @@ const ROLE_LABEL: Record<string, string> = { practice: 'practice', ladder: 'ladd
 type Key = 'title' | 'source' | 'difficulty' | 'topic' | 'role' | 'cardName' | 'status';
 const num = (d: string) => (/^-?\d+$/.test(d) ? Number(d) : ({ Easy: 1, Medium: 2, Hard: 3 } as Record<string, number>)[d] ?? -1);
 
-export default function ProblemsIsland({ rows, order }: { rows: IndexedProblem[]; order: Record<string, number> }) {
+function UserCheck() {
+  const profiles = useStore(getProfiles, {});
+  const [cf, setCf] = useState('');
+  const [ac, setAc] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    const p = getProfiles();
+    setCf(p.codeforces?.handle ?? '');
+    setAc(p.atcoder?.userId ?? '');
+  }, []);
+  async function run() {
+    setBusy(true);
+    setMsg('Checking…');
+    const errs: string[] = [];
+    if (cf.trim()) { const e = await linkCodeforces(cf); if (e) errs.push(`Codeforces: ${e}`); }
+    if (ac.trim()) { const e = await linkAtCoder(ac); if (e) errs.push(`AtCoder: ${e}`); }
+    setMsg(errs.length ? errs.join(' ') : 'Done. Statuses below are updated.');
+    setBusy(false);
+  }
+  async function refresh() {
+    setBusy(true);
+    setMsg('Refreshing…');
+    const errs: string[] = [];
+    if (profiles.codeforces) { const r = await syncPlatform('cf'); if (r.error) errs.push(`Codeforces: ${r.error}`); }
+    if (profiles.atcoder) { const r = await syncPlatform('ac'); if (r.error) errs.push(`AtCoder: ${r.error}`); }
+    setMsg(errs.length ? errs.join(' ') : 'Refreshed.');
+    setBusy(false);
+  }
+  return (
+    <details className="user-check" open={!profiles.codeforces && !profiles.atcoder}>
+      <summary>Check my status by username</summary>
+      <p className="muted">Enter your usernames to see which problems you have solved. They are stored only in this browser; no account is needed.</p>
+      <div className="filters">
+        <input aria-label="Codeforces handle" placeholder="Codeforces handle" value={cf} onChange={(e) => setCf(e.target.value)} autoComplete="off" spellCheck={false} />
+        <input aria-label="AtCoder user id" placeholder="AtCoder user id" value={ac} onChange={(e) => setAc(e.target.value)} autoComplete="off" spellCheck={false} />
+        <button type="button" disabled={busy || (!cf.trim() && !ac.trim())} onClick={run}>Save and check</button>
+        <button type="button" className="secondary" disabled={busy || (!profiles.codeforces && !profiles.atcoder)} onClick={refresh}>Refresh</button>
+      </div>
+      <p className="muted">LeetCode needs a short snippet; set it up on the <a href={url('/profiles/')}>Profiles page</a>.</p>
+      {msg && <p role="status">{msg}</p>}
+    </details>
+  );
+}
+
+export default function ProblemsIsland({ rows, order, titles = {} }: { rows: IndexedProblem[]; order: Record<string, number>; titles?: Record<string, string> }) {
   const st = useStatuses();
   const topics = useStore(getTopics, {});
   const [f, setF] = useState({ source: '', topic: '', role: '', status: '', q: '' });
@@ -43,10 +91,11 @@ export default function ProblemsIsland({ rows, order }: { rows: IndexedProblem[]
   if (!rows.length) return <p>No problems yet. They appear here as the problem bank fills.</p>;
   return (
     <>
+      <UserCheck />
       <div className="filters">
         <input aria-label="Search" placeholder="Search" value={f.q} onChange={set('q')} />
         <select aria-label="Platform" value={f.source} onChange={set('source')}><option value="">All platforms</option>{uniq('source').map((s) => <option key={s} value={s}>{s}</option>)}</select>
-        <select aria-label="Topic" value={f.topic} onChange={set('topic')}><option value="">All topics</option>{uniq('topic').sort((a, b) => order[a] - order[b]).map((s) => <option key={s} value={s}>{s}</option>)}</select>
+        <select aria-label="Topic" value={f.topic} onChange={set('topic')}><option value="">All topics</option>{uniq('topic').sort((a, b) => order[a] - order[b]).map((s) => <option key={s} value={s}>{s} {titles[s] ?? ''}</option>)}</select>
         <select aria-label="Role" value={f.role} onChange={set('role')}><option value="">All roles</option>{uniq('role').map((s) => <option key={s} value={s}>{ROLE_LABEL[s]}</option>)}</select>
         <select aria-label="Status" value={f.status} onChange={set('status')}>
           <option value="">Any status</option><option value="none">Not started</option>

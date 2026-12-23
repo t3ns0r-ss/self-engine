@@ -6,11 +6,11 @@ Read this first, then skim `PLAN.md` (the spec; `CLAUDE.md` and `AGENTS.md` say 
 
 A self-study competitive programming course published as a static site: **Astro + Starlight + React islands**, KaTeX for maths, all learner data in browser `localStorage` (no server). Live at https://t3ns0r-ss.github.io/self-engine/ (GitHub Pages, `.github/workflows/pages.yml`).
 
-Content: **48 topics in 8 phases** (0 Foundations, 1 Core algorithms, 2 Number theory and counting, 3 DP, 4 Graphs and trees, 5 Range data structures, 6 Strings, 7 Combinations and recognition). Every topic has a lesson, a data file, tested code units and a problem bank. Spec revision: **2.1** (each lesson follows a 14-section template; Phase 7 lessons open with "This topic combines X and Y.").
+Content: **49 topics in 8 phases** (0 Foundations, 1 Core algorithms, 2 Number theory and counting, 3 DP, 4 Graphs and trees, 5 Range data structures, 6 Strings, 7 Combinations and recognition). Every topic has a lesson, a data file, tested code units and a problem bank. Spec revision: **2.1** (each lesson follows a 14-section template; Phase 7 lessons open with "This topic combines X and Y.").
 
 ## 2. Status
 
-All 48 topics, all phase intros and exams, and the e2e suite are done. All review gates are approved by the owner (Saurabh). New work is feature work or content fixes, not the original milestones. `PROGRESS.md` is the running log (gates, per-topic status, bank table, and a long "Questions for Saurabh" list of weak points per topic). `FEEDBACK.md` is where the owner writes feedback: read it at the start of every session and act on it.
+All 49 topics, all phase intros and exams, and the e2e suite are done. All review gates are approved by the owner (Saurabh). New work is feature work or content fixes, not the original milestones. `PROGRESS.md` is the running log (gates, per-topic status, bank table, and a long "Questions for Saurabh" list of weak points per topic). `FEEDBACK.md` is where the owner writes feedback: read it at the start of every session and act on it.
 
 ## 3. Quick start
 
@@ -35,7 +35,7 @@ node scripts/fetch_problem.mjs <id>     # read a problem statement (ids like lc-
 | Path | What |
 |---|---|
 | `PLAN.md`, `PROBLEM_BANK_PLAN.md` | the specs (lesson template, data schema, validator rules, bank rules) |
-| `src/data/curriculum.yaml` | the 48 topics (`order`, `id`, `phase`, `slug`, `title`, `requires`, `target_rating`). Edit `requires` here, not in PLAN.md |
+| `src/data/curriculum.yaml` | the 49 topics (`order`, `id`, `phase`, `slug`, `title`, `requires`, `target_rating`). Edit `requires` here, not in PLAN.md |
 | `src/data/bank/{id}.yaml`, `src/data/bank/patterns/{id}.yaml` | the problem bank and its patterns, per topic (`7.8` patterns are `topic:pattern`) |
 | `notes/bank/{id}.md` | private solution note for every bank problem (not on the site) |
 | `problem-bank/` | generated readable lists |

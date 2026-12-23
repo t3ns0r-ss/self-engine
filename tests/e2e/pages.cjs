@@ -167,17 +167,17 @@ const daysAgo = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 1
   await p.goto(`${BASE}/phase-1/`);
   check(await p.locator('.sl-markdown-content a[href="exam/"]').first().isVisible(), 'Phase 1 intro links the exam');
 
-  // Phase 2 exam: 6 problems from all four topics.
+  // Phase 2 exam: 8 problems from all five topics.
   await p.goto(`${BASE}/phase-2/exam/`);
   await p.waitForSelector('.exam');
   await p.locator('button:has-text("Start the 4-hour exam")').click();
   const exam2 = await p.locator('.exam li a').count();
-  check(exam2 === 6, `Phase 2 exam shows ${exam2} of 6 problems after start`);
+  check(exam2 === 8, `Phase 2 exam shows ${exam2} of 8 problems after start`);
   await p.locator('button:has-text("done early")').click();
   await p.locator('button:has-text("Submit results")').click();
   await p.locator('button:has-text("Show the remediation map")').click();
   const topics2 = new Set((await p.locator('.exam-map tbody tr td:nth-child(2)').allInnerTexts()).map((s) => s.trim().slice(0, 3)));
-  check(topics2.size === 4, `Phase 2 remediation map covers ${topics2.size} of 4 topics`);
+  check(topics2.size === 5, `Phase 2 remediation map covers ${topics2.size} of 5 topics`);
   await p.goto(`${BASE}/phase-2/`);
   check(await p.locator('.sl-markdown-content a[href="exam/"]').first().isVisible(), 'Phase 2 intro links the exam');
 

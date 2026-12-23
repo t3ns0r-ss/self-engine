@@ -69,6 +69,7 @@ Tests added: `tests/sync-*.test.mjs`, `tests/validate-sync.test.mjs` (node:test,
 | 2.2 | done (on this session's branch) | — |
 | 2.3 | done (on this session's branch) | — |
 | 2.4 | done (on this session's branch) | — |
+| 2.5 | done (added 2026-12-23 from the FEEDBACK.md revised topic list; bank `short`) | — |
 | Phase 2 intro and exam | done (on this session's branch) | — |
 | 3.1 | done (on this session's branch) | — |
 | 3.2 | done (on this session's branch) | — |
@@ -247,6 +248,8 @@ FILL_SHORT_TOPICS_PLAN.md for the completed topics 0.1–3.8. Full report: `bank
 | 3.8 | short | short | 14 → 19 | 19 → 22 | yes |
 
 ## Questions for Saurabh
+
+- **Topic 2.5 Integer geometry (added 2026-12-23).** 43 bank problems from CSES, AtCoder and LeetCode (20 practice); no Codeforces, because its problem pages could not be opened from the build environment. The bank is `short`: review 9 of 10, drill 5 of 8, later_drill 0 of 4. ac-abc220_g went to the 7.8 bank (drill). The Phase 2 exam moved from the 2.4 data file to the 2.5 one (the phase's last topic) and grew from 6 to 8 problems (added ac-abc218_d and ac-abc016_4), still 4 hours. The convex hull is left to topic 8.17.
 - **Phase 4 bank additions (M6).** The banks of 4.6 and 4.7 were short (4.6 had one look-alike pair, two checkpoint problems, three review problems and no exam problem; 4.7 had one pair, one checkpoint problem, two review problems and no exam problem), so I added reserved problems with notes, found by research (AtCoder, LeetCode and CSES statements were fetched; Codeforces ones are recalled and marked †, with title and rating checked through the API). 4.6: lc-number-of-ways-to-assign-edge-weights-i/ii (look-alike pair), ac-abc133_f (checkpoint), review cf-739B, ac-abc321_e, cf-1296F, ac-abc201_e, lc-path-existence-queries-in-a-graph-ii, cf-702E, exam lc-minimum-weighted-subgraph-with-the-required-paths-ii. 4.7: cf-711D and cf-659E (look-alike pair), cf-949C and cf-1900E (checkpoint), review cf-1927F, ac-abc266_f, cf-1454E, cf-542C, cf-883G, cf-698B, cf-1131D, exam cf-1547G, drill cf-1276B and lc-disconnect-path. Please spot-check the Codeforces notes. Known weak points: the 4.7 drill has few 4.7 answers (the bank has no reserved drill problems for the topic), cf-962F in the 4.7 ladder needs the blocks between articulation points (marked as a stretch), cf-1131D and cf-883G are weaker fits, and the 4.6 bug catalogue has 11 bugs (the plan says 4–8).
 - **Bank fill (15 short topics).** For each, pick: (1) accept `short`; (2) lower the minimum; (3) merge a narrow pattern into a neighbour; (4) allow another source. My proposals:
   - 0.1: fold `fast-io` into the lesson as a rule and drop the pattern (exam has 1 of 2).

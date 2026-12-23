@@ -1,0 +1,453 @@
+---
+title: "2.5 Integer geometry: vectors, orientation, segments, polygons"
+sidebar:
+  order: 18
+topic: "2.5"
+---
+import { Code } from '@astrojs/starlight/components';
+import TopicHeader from '../../../components/TopicHeader.astro';
+import TheoremCode from '../../../components/TheoremCode.astro';
+import CodeSnippet from '../../../components/CodeSnippet.astro';
+import WhatYouNeed from '../../../components/WhatYouNeed.astro';
+import Cards from '../../../components/Cards.astro';
+import Ladder from '../../../components/Ladder.astro';
+import Drill from '../../../components/Drill.astro';
+import LookalikePairs from '../../../components/LookalikePairs.astro';
+import SelfTest from '../../../components/SelfTest.astro';
+import Checkpoint from '../../../components/Checkpoint.astro';
+import DecisionMapUpdate from '../../../components/DecisionMapUpdate.astro';
+
+<TopicHeader topic="2.5" />
+
+## 1. Why this topic exists
+
+Here is a small problem. You are given three points with integer coordinates up to $10^9$ and must say whether the third lies on the line through the first two.
+
+The school method writes the line as $y = mx + c$. The slope $m$ is a fraction, stored in a `double` with about 16 correct digits, while the products involved have 18 or 19 digits. Two slopes that differ only in the 18th digit look equal, and a vertical line has no slope at all. So the program is wrong on exactly the tests that a problem setter writes.
+
+The key idea of this topic: stay in integers. Instead of dividing, compare the two products directly. One subtraction of two products says which side of the line the point is on, and almost every other question here (do two segments cross, is a point inside a polygon, what is the area) is built from that one number. The second idea is the same for lengths: compare squared distances and never take a square root until the answer is printed.
+
+## 2. Prerequisites and scope
+
+### What you need
+
+<WhatYouNeed topic="2.5" />
+
+### What this topic does not cover
+
+- The smallest convex shape around a set of points (the convex hull), and rotating calipers. They are not part of this topic.
+- Finding the closest pair of points faster than $O(n^2)$, and sweeping a line across many segments with a data structure (Phase 5).
+- Floating-point geometry: intersection coordinates, angles in degrees, circles cut by lines. Every method here is exact and uses integers only.
+
+## 3. Definitions
+
+- A **point** is a pair $(x, y)$ of integers. A **vector** is the step from one point to another: from $a$ to $b$ it is $b - a = (b_x - a_x, b_y - a_y)$. Example: from $(1, 1)$ to $(4, 3)$ the vector is $(3, 2)$.
+- The **cross product** of vectors $u$ and $v$ is $u \times v = u_x v_y - u_y v_x$, a single number. Example: $(3, 0) \times (0, 2) = 6$.
+- The **dot product** is $u \cdot v = u_x v_x + u_y v_y$. Example: $(3, 0) \cdot (0, 2) = 0$. The **squared length** of $u$ is $u \cdot u$.
+- The **orientation** of three points $a, b, c$ is the sign of $(b - a) \times (c - a)$: $+1$ (a left turn: walking from $a$ to $b$, $c$ is on the left), $-1$ (a right turn) or $0$ (the three points are **collinear**, on one line).
+- A **segment** $ab$ is the straight piece from $a$ to $b$, ends included.
+- A **polygon** is given by its vertices $p_0, \dots, p_{n-1}$ in order; its **edges** are the segments $p_i p_{i+1}$, with $p_n = p_0$. It is a **simple polygon** if two edges never share a point except the common end of neighbouring edges. A simple polygon splits the plane into an inside and an outside.
+- A **lattice point** is a point whose coordinates are both integers.
+
+## 4. Theory and proofs
+
+### 4.1 Orientation
+
+**Theorem 2.5.1 (orientation).** Let $a \ne b$ and let $d = (b - a) \times (c - a)$. Then $d > 0$ when $c$ is strictly left of the directed line from $a$ to $b$, $d < 0$ when it is strictly right, and $d = 0$ when $c$ is on the line. The absolute value $|d|$ is twice the area of the triangle $abc$.
+
+:::tip[In plain words]
+One multiplication minus another tells you which side of a line a point is on, without any division. Its size is twice the area of the triangle the three points make.
+:::
+
+**A tiny instance.** $a = (0, 0)$, $b = (4, 2)$. For $c = (1, 3)$: $4 \cdot 3 - 2 \cdot 1 = 10 > 0$, left. For $c = (3, 0)$: $4 \cdot 0 - 2 \cdot 3 = -6 < 0$, right. For $c = (2, 1)$: $4 - 4 = 0$, on the line.
+
+**Proof.** Write $u = b - a = (u_x, u_y)$ and $w = c - a$.
+
+1. The vector $n = (-u_y, u_x)$ is $u$ turned left by a right angle: $(1, 0)$ becomes $(0, 1)$.
+2. Its dot product with $w$ is $n \cdot w = -u_y w_x + u_x w_y = u \times w = d$.
+3. $n \cdot w$ is the length of $n$ times the signed distance of $c$ from the line, positive on the side $n$ points to.
+4. Since $n$ points left, the sign of $d$ is the side, and $d = 0$ exactly on the line.
+5. The length of $n$ equals the length of $u$, the base of the triangle. So $|d|$ is base times height, twice the area. $\square$
+
+:::note[This proof needs]
+1. $a \ne b$, so there is a line and a direction.
+2. Integer coordinates, so $d$ is exact. With $|x|, |y| \le 10^9$ each difference is at most $2 \cdot 10^9$, each product at most $4 \cdot 10^{18}$ and $|d|$ at most $8 \cdot 10^{18}$, which fits in `long long` (up to about $9.2 \cdot 10^{18}$).
+:::
+
+<TheoremCode unit="2.5/thm-1" />
+
+The first line shows a left turn, a right turn and a point on the line (step 4). The second line is a point on the line beyond $b$: collinear does not mean between.
+
+### 4.2 Right angles and distances
+
+**Theorem 2.5.2 (dot product).** $|c - b|^2 = |b - a|^2 + |c - a|^2 - 2 (b - a) \cdot (c - a)$. Hence the angle at $a$ is a right angle exactly when $(b - a) \cdot (c - a) = 0$, and of two lengths the shorter is the one with the smaller square.
+
+:::tip[In plain words]
+Two sides meet at a right angle exactly when their dot product is zero. To compare two distances, compare their squares, which are whole numbers.
+:::
+
+**A tiny instance.** $a = (0,0)$, $b = (3,0)$, $c = (0,4)$: dot product $3 \cdot 0 + 0 \cdot 4 = 0$, a right angle, and $|c - b|^2 = 25 = 9 + 16$.
+
+**Proof.** Write $u = b - a$ and $w = c - a$.
+
+1. $c - b = w - u$.
+2. $|w - u|^2 = (w_x - u_x)^2 + (w_y - u_y)^2$.
+3. Expanding gives $(w_x^2 + w_y^2) + (u_x^2 + u_y^2) - 2 (u_x w_x + u_y w_y)$, the stated identity.
+4. By Pythagoras and its converse, the angle at $a$ is right exactly when $|c - b|^2 = |u|^2 + |w|^2$, that is, when $u \cdot w = 0$.
+5. Lengths are not negative, and squaring keeps the order of non-negative numbers. $\square$
+
+:::note[This proof needs]
+1. Both sides have positive length, otherwise there is no angle.
+2. Only comparisons are needed. A *sum* of lengths cannot be compared through squares.
+3. With differences up to $2 \cdot 10^9$, a squared length is at most $8 \cdot 10^{18}$, inside `long long`.
+:::
+
+<TheoremCode unit="2.5/thm-2" />
+
+The first line is the right angle of step 4 with its squared hypotenuse 25. In the second, the dot product $-10$ is negative (the two sides point opposite ways) and $(3,4)$ and $(5,0)$ are equally far from the origin (step 5).
+
+### 4.3 Segments
+
+**Theorem 2.5.3 (segment intersection).** Let $s_1, s_2$ be the orientations of $c$ and $d$ against $ab$, and $s_3, s_4$ those of $a$ and $b$ against $cd$. The segments $ab$ and $cd$ share a point exactly when $s_1 s_2 < 0$ and $s_3 s_4 < 0$, or some $s_i = 0$ and that end lies within the bounding box of the other segment.
+
+:::tip[In plain words]
+Two segments cross if each one has the ends of the other on opposite sides. If some end lies exactly on the other line, check that it is between the two ends and not beyond them.
+:::
+
+**A tiny instance.** $(0,0)$–$(4,4)$ and $(0,4)$–$(4,0)$: $c$ is left and $d$ is right of $ab$, and $a, b$ are on opposite sides of $cd$: they cross. $(0,0)$–$(2,0)$ and $(3,0)$–$(5,0)$: all four orientations are 0 but no end is inside the other box: apart.
+
+**Proof.**
+1. If $s_1 s_2 < 0$, the segment $cd$ meets the line $ab$ at one point $q$ between $c$ and $d$.
+2. If also $s_3 s_4 < 0$, the line $cd$ meets the line $ab$ between $a$ and $b$. Two different lines meet once, so that point is $q$, which lies on both segments.
+3. If some end has orientation 0 and lies in the other segment's box, it is on that line and between its ends, so it is a common point.
+4. Conversely, suppose the segments share a point $q$ and no $s_i$ is 0. Then $q$ is not an end.
+5. So $cd$ passes through the line $ab$ at an inner point, giving $s_1 s_2 < 0$; the same argument gives $s_3 s_4 < 0$.
+6. Suppose they share a point and some $s_i = 0$, say $c$ is on the line $ab$. If the lines differ, the only common point of the lines is $c$, so $q = c$ lies on $ab$, inside its box.
+7. If all four ends are on one line, two overlapping pieces of a line always have an end of one inside the other. $\square$
+
+:::note[This proof needs]
+1. Each segment has two different ends.
+2. The box test is used only for a point already known to be on the line; alone it proves nothing.
+:::
+
+<TheoremCode unit="2.5/thm-3" />
+
+The first line is a proper crossing (steps 1–2) and an end lying on a segment (step 3). The second line shows two collinear pieces that do not reach each other, and two segments whose boxes overlap but which do not meet.
+
+### 4.4 Point in polygon
+
+**Theorem 2.5.4 (crossing parity).** Let $q$ not lie on the boundary of a simple polygon. Count the edges $ab$ for which exactly one of $a_y > q_y$, $b_y > q_y$ holds and which pass to the right of $q$. Then $q$ is inside exactly when the count is odd.
+
+:::tip[In plain words]
+Walk from the point straight to the right and count how many times you cross the boundary. An odd count means you started inside. An edge counts only if one end is above the walk and the other is not, so a corner is never counted twice.
+:::
+
+**A tiny instance.** The notch polygon $(0,0), (6,0), (6,4), (3,1), (0,4)$ and $q = (3,3)$, which sits in the notch: the ray to the right crosses the edge $(3,1)$–$(6,4)$ at $x = 5$ and the edge $(6,0)$–$(6,4)$ at $x = 6$. Two crossings: outside.
+
+**Proof.** Call the ray from $q$ to the right $R$.
+
+1. Far enough to the right, every point of $R$ is outside the polygon.
+2. Walking along $R$, inside and outside can change only at a boundary point, and at a plain crossing of one edge it does change.
+3. Now move the ray up by a height $\varepsilon$ smaller than the gap to the next vertex height and too small to move $q$ across the boundary.
+4. The moved ray passes through no vertex, so every meeting with the boundary is a plain crossing.
+5. An edge meets the moved ray exactly when one end is above $q_y + \varepsilon$ and the other below it, that is, exactly when one of $a_y > q_y$, $b_y > q_y$ holds.
+6. The crossing is to the right of $q$ exactly when the orientation of $q$ against $ab$ is $+1$ for an edge going up and $-1$ for an edge going down (Theorem 2.5.1).
+7. By steps 1, 2 and 4, an odd number of changes on the way out means $q$ is inside. $\square$
+
+:::note[This proof needs]
+1. The polygon is simple.
+2. $q$ is not on the boundary: test that first, edge by edge, with the orientation and box test.
+3. The rule is half-open (one end strictly above, the other not), which is exactly the moved ray of step 3. Horizontal edges are then never counted.
+:::
+
+<TheoremCode unit="2.5/thm-4" />
+
+The first line asks about a point inside, the point in the notch from the tiny instance, and a point on an edge (note 2). The second line shows two outside points whose rays pass through vertices (steps 3–5).
+
+### 4.5 Area
+
+**Theorem 2.5.5 (shoelace formula).** For a simple polygon $p_0, \dots, p_{n-1}$, twice its area is $\left| \sum_{i=0}^{n-1} p_i \times p_{i+1} \right|$, where each $p_i$ is read as the vector from the origin and $p_n = p_0$.
+
+:::tip[In plain words]
+Multiply neighbouring coordinates crosswise, add over all edges, and drop the sign: the result is twice the area, always a whole number.
+:::
+
+**A tiny instance.** The triangle $(0,0), (4,0), (4,3)$: the terms are $0$, $4 \cdot 3 - 0 \cdot 4 = 12$, and $0$. Twice the area is 12, and $\frac12 \cdot 4 \cdot 3 = 6$.
+
+**Proof.** First assume all $y > 0$ (shifting the polygon up is checked in step 7).
+
+1. For an edge from $a$ to $b$, let $T = (b_x - a_x)(a_y + b_y) / 2$: the signed area between the edge and the $x$ axis, negative when the edge goes left.
+2. A vertical line meets a simple polygon's inside in intervals, each between a lower edge and an upper edge.
+3. Going around in one direction, upper edges run one way in $x$ and lower edges the other, because the inside stays on the same side.
+4. So adding $T$ over all edges leaves, over every vertical line, upper height minus lower height, with one common sign: $|\sum T|$ is the area.
+5. $a \times b = a_x b_y - a_y b_x = -(b_x - a_x)(a_y + b_y) + (b_x b_y - a_x a_y)$.
+6. Summed around the polygon the last bracket cancels, so $\sum p_i \times p_{i+1} = -2 \sum T$.
+7. Step 5 shows the sum of the cross products does not use the sign of $y$, and a shift changes it by terms that cancel around a closed walk. $\square$
+
+:::note[This proof needs]
+1. The polygon is simple and its vertices are listed along the boundary, in either direction.
+2. The sum can be large while it is being built: add it up in a 128-bit integer (`__int128`), then take the absolute value.
+:::
+
+<TheoremCode unit="2.5/thm-5" />
+
+The triangle gives 12. The notch polygon gives 30 (area 15) listed in either direction, because the absolute value removes the direction (step 3).
+
+### 4.6 Lattice points
+
+**Lemma.** A segment with integer ends and steps $dx, dy$ contains $g = \gcd(|dx|, |dy|)$ lattice points when one of its ends is not counted.
+
+**Theorem 2.5.6 (Pick's theorem).** For a simple polygon with lattice vertices, area $A$, $I$ lattice points strictly inside and $B$ on the boundary: $A = I + \frac{B}{2} - 1$.
+
+:::tip[In plain words]
+The area of a polygon drawn on grid points equals the number of grid points inside, plus half of those on the edge, minus one. Each edge holds as many grid points as the greatest common divisor of its two steps.
+:::
+
+**A tiny instance.** The square $(0,0), (3,0), (3,3), (0,3)$: $I = 4$, $B = 12$, and $4 + 6 - 1 = 9 = 3 \cdot 3$.
+
+**Proof.** Write $F = I + \frac{B}{2} - 1$. For the lemma: the points of the segment are $a + \frac{k}{g}(dx, dy)$ for $k = 1, \dots, g$, and no other fraction of the step is integral, since $dx / g$ and $dy / g$ share no factor.
+
+1. Glue two polygons along a shared path with $m$ inner lattice points: those points become interior and the two path ends are counted once instead of twice, so $F$ of the union is $F_1 + F_2$.
+2. For a rectangle with sides $w, h$ along the axes, $I = (w-1)(h-1)$ and $B = 2w + 2h$, so $F = wh$, its area.
+3. A right triangle with legs along the axes is half of such a rectangle, and by step 1 and symmetry $F$ is half of $wh$.
+4. Any triangle is its bounding rectangle minus at most three such right triangles and possibly one small rectangle.
+5. Area and $F$ both add under gluing (step 1), so subtracting these pieces shows $F = A$ for every triangle.
+6. Every simple polygon with more than 3 vertices has a diagonal inside it: take the leftmost vertex and, if the segment between its neighbours is blocked, join it to the blocking vertex farthest from that segment.
+7. Cutting along diagonals splits the polygon into triangles with lattice vertices, and step 1 glues them back with $F = A$. $\square$
+
+:::note[This proof needs]
+1. All vertices are lattice points and the polygon is simple (no holes).
+2. To get $I$ from the area: $I = (2A - B + 2) / 2$, all integers, with $2A$ from Theorem 2.5.5.
+:::
+
+<TheoremCode unit="2.5/thm-6" />
+
+The triangle $(0,0), (4,0), (4,2)$ has 8 boundary points ($4 + 2 + 2$ by the lemma) and 1 inside; the square repeats the tiny instance.
+
+## 5. Recognition Cards
+
+<Cards topic="2.5" />
+
+## 6. Templates
+
+Four short functions. Each uses `struct P { long long x, y; };`.
+
+### Point in polygon (Theorem 2.5.4)
+
+<CodeSnippet unit="2.5/point-in-polygon" />
+
+**How it works.** For each edge, first ask whether `q` lies on it (cross product 0 and inside the box). Otherwise the edge counts when exactly one end is above `q`, and the crossing is to the right when the sign of `cross` agrees with the direction of the edge. Each query takes $O(n)$.
+
+**Alternative formulation.** Add the signed turn angle of every edge as seen from `q`: the total is a full circle inside and zero outside. It needs floating point, so it is only used here as the check.
+
+### Lattice points of a polygon (Theorem 2.5.6)
+
+<CodeSnippet unit="2.5/lattice-points" />
+
+**How it works.** `boundaryPoints` adds one `gcd` per edge; `interiorPoints` solves Pick's formula for $I$, taking twice the area from the shoelace function of Theorem 2.5.5. Time $O(n \log C)$ for coordinates up to $C$.
+
+**Alternative formulation.** For small coordinates, test every lattice point of the bounding box with the point-in-polygon function; it is the reference solution.
+
+### Most points on one line (Theorem 2.5.1)
+
+<CodeSnippet unit="2.5/max-collinear" />
+
+**How it works.** For a fixed first point, two other points are on one line with it exactly when their directions are parallel. Dividing by the `gcd` and fixing the sign gives one key per line, counted in a `map`. Time $O(n^2 \log n)$.
+
+**Alternative formulation.** For every pair, count the points whose orientation with the pair is 0: $O(n^3)$ and no key to get wrong.
+
+### Squares among a set of points (Theorem 2.5.2)
+
+<CodeSnippet unit="2.5/count-squares" />
+
+**How it works.** Every ordered pair is one side. Turning that side by a right angle, $(dx, dy) \to (-dy, dx)$, gives where the other two corners must be. Each square is found once from each of its four sides, so the count is divided by 4. Time $O(n^2 \log n)$.
+
+**Alternative formulation.** Treat every pair as a diagonal and find the other diagonal by its midpoint; it needs doubled coordinates to stay in integers.
+
+## 7. Bug catalogue
+
+Each bug was made by changing one line of a template and caught by `scripts/stress.sh`. The inputs shown are cut down from the failing cases.
+
+### Bug: a corner counted twice
+
+Template: point in polygon.
+
+```cpp
+if (min(a.y, b.y) <= q.y && q.y <= max(a.y, b.y) && (cross > 0) == (b.y > a.y)) inside = !inside;
+```
+
+Input: the triangle $(5,3), (2,0), (1,3)$ and the point $(0,3)$. Wrong output `INSIDE`, correct output `OUTSIDE`. The ray runs along the top edge and through its two ends, and the closed range lets edges touching a vertex count when they should not.
+
+**Fix:** the half-open rule `(a.y > q.y) != (b.y > q.y)` (Theorem 2.5.4, note 3).
+
+### Bug: on the line is not on the edge
+
+Template: point in polygon. The box test is removed from the boundary check.
+
+Input: the triangle $(5,3), (2,0), (1,3)$ and the point $(0,3)$. Wrong output `BOUNDARY`, correct output `OUTSIDE`. The point is on the line of the top edge but past its end.
+
+**Fix:** orientation 0 puts a point on the *line*; the box puts it on the *segment* (Theorem 2.5.3, note 2).
+
+### Bug: the same mistake between two segments
+
+Template: the segment test.
+
+```cpp
+return (s1 == 0) || (s2 == 0 && within(a, b, d)) ||
+```
+
+Input: $(1,2)$–$(1,1)$ and $(1,3)$–$(0,1)$. Wrong output `YES`, correct output `NO`. The end $(1,3)$ is on the line $x = 1$ but above the first segment.
+
+**Fix:** every zero orientation needs its own box test.
+
+### Bug: one line under two keys
+
+Template: most points on one line. The sign normalisation is removed.
+
+Input: $(3,2), (3,1), (3,3)$ in this order. Wrong output `2`, correct output `3`. From $(3,2)$ the other two points lie in opposite directions, $(0,-1)$ and $(0,1)$, which are the same line.
+
+**Fix:** flip the direction so that $dx > 0$, or $dx = 0$ and $dy > 0$. The first version of the random generator printed points in sorted order and could not catch this; the order is now shuffled.
+
+### Bug: directions not reduced
+
+Template: most points on one line.
+
+```cpp
+if (g == 0) g = 1;
+```
+
+(replacing the division by `g`). Input: $(1,1), (2,2), (3,3)$. Wrong output `2`, correct output `3`: $(1,1)$ and $(2,2)$ are one direction.
+
+**Fix:** divide both components by their `gcd`, which keeps the key exact where a floating-point slope would not.
+
+### Bug: checking only one of the two other corners
+
+Template: squares among a set of points.
+
+```cpp
+if (have.count({b.x - dy, b.y + dx})) found++;
+```
+
+Input: $(0,0), (0,1), (1,1), (2,0), (2,2)$. Wrong output `1`, correct output `0`. Three corners of a square were present, but not the fourth.
+
+**Fix:** require both missing corners.
+
+One bug no random test will find: computing the cross product in `int`. With small random coordinates it never overflows, but for $a = (0,0)$, $b = (10^5, 0)$, $c = (0, 10^5)$ the value is $10^{10}$, far beyond $2 \cdot 10^9$. Use `long long` for coordinates and products (topic 0.1).
+
+## 8. Worked examples
+
+### Example 1: Point Location Test
+
+[CSES 2189: Point Location Test](https://cses.fi/problemset/task/2189). In short: for up to $10^5$ tests, say whether a point is left of, right of, or on the line through two others; coordinates up to $10^9$.
+
+#### Step 1: Constraints → budget
+
+$10^5$ tests, so $O(1)$ each. Coordinates $10^9$ mean products near $4 \cdot 10^{18}$: exact integer work, not `double`.
+
+#### Step 2: Question form → candidate tools
+
+Two candidates. Compare slopes as floating-point numbers, or compare the two products of the cross product: the "Turn direction and collinearity" card.
+
+#### Step 3: Property check → decision
+
+The slope fails on vertical lines and loses the last digits of numbers this large. The coordinates are integers, so the cross product is exact. Decision: orientation.
+
+#### Step 4: Proof for this problem
+
+The answer is the sign of $(p_2 - p_1) \times (p_3 - p_1)$: LEFT when positive, RIGHT when negative, TOUCH when 0 (Theorem 2.5.1). Its absolute value is at most $8 \cdot 10^{18}$, so `long long` holds it.
+
+#### Step 5: Code
+
+<CodeSnippet unit="2.5/example-1" />
+
+#### Step 6: Alternative approach
+
+Compare the two products $u_x w_y$ and $u_y w_x$ with `<` instead of subtracting them; this also works for slightly larger coordinates.
+
+### Example 2: Line Segment Intersection
+
+[CSES 2190: Line Segment Intersection](https://cses.fi/problemset/task/2190). In short: for up to $10^5$ pairs of segments with coordinates up to $10^9$, say whether they share at least one point.
+
+#### Step 1: Constraints → budget
+
+$O(1)$ per test, exact arithmetic.
+
+#### Step 2: Question form → candidate tools
+
+Compute the intersection point of the two lines, or test sides with orientations: the "Segments and containment" card.
+
+#### Step 3: Property check → decision
+
+The intersection point is a fraction with large numerator and denominator and does not exist for parallel lines. The orientations need only signs. Decision: four orientations plus four box tests.
+
+#### Step 4: Proof for this problem
+
+This is Theorem 2.5.3 word for word: the problem counts touching as intersecting, which is the second half of the theorem.
+
+#### Step 5: Code
+
+<CodeSnippet unit="2.5/example-2" />
+
+#### Step 6: Alternative approach
+
+Solve $a + s(b - a) = c + u(d - c)$ and compare the numerators of $s$ and $u$ with the denominator. The reference solution does this for small inputs; with coordinates of $10^9$ it is as exact but has more cases.
+
+### Example 3: Polygon Area
+
+[CSES 2191: Polygon Area](https://cses.fi/problemset/task/2191). In short: print twice the area of a simple polygon with up to 1000 vertices and coordinates up to $10^9$.
+
+#### Step 1: Constraints → budget
+
+$n = 1000$: $O(n)$ is immediate. The answer can reach $8 \cdot 10^{18}$.
+
+#### Step 2: Question form → candidate tools
+
+Cut the polygon into triangles by hand, or add the cross products of the edges: the "Area and lattice points" card.
+
+#### Step 3: Property check → decision
+
+Cutting needs diagonals that stay inside. The polygon is simple and listed in order, which is all the shoelace formula asks.
+
+#### Step 4: Proof for this problem
+
+Theorem 2.5.5 gives twice the area as the absolute value of the sum. A single term is at most $2 \cdot 10^{18}$ but 1000 of them can pass the limit of `long long` before they cancel, so the sum is kept in `__int128`; the final value is at most the area of the bounding square, doubled: $8 \cdot 10^{18}$.
+
+#### Step 5: Code
+
+<CodeSnippet unit="2.5/example-3" />
+
+#### Step 6: Alternative approach
+
+The trapezoid form $\sum (x_{i+1} - x_i)(y_{i+1} + y_i)$ gives the same value up to sign.
+
+## 9. Problem ladder
+
+Grouped by card. Within a card, each rung adds one new idea over the previous one, named as its *twist*. Before coding, write down which products you compute and how large they can get. Spend the struggle budget shown on the problem before opening a hint.
+
+Problems from the practice bank that are not in the ladder are listed under "More practice".
+
+<Ladder topic="2.5" />
+
+## 10. Identification drill
+
+Each item names a problem without saying which card decides it. Choose a card (the list includes earlier topics' cards), write the property you checked, then reveal the answer. Do not solve the problems here: deciding is the exercise.
+
+<Drill topic="2.5" />
+
+## 11. Look-alike pairs
+
+Two problems that read almost the same but need different tools. The *flipping difference* is the one detail that changes the decision.
+
+<LookalikePairs topic="2.5" />
+
+## 12. Self-test questions
+
+<SelfTest topic="2.5" />
+
+## 13. Checkpoint
+
+<Checkpoint topic="2.5" />
+
+## 14. Decision map update
+
+<DecisionMapUpdate topic="2.5" />

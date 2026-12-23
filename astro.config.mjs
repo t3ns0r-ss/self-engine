@@ -61,8 +61,11 @@ export default defineConfig({
     starlight({
       title: 'CP Training',
       components: { Footer: './src/components/Footer.astro' },
-      customCss: ['katex/dist/katex.min.css', './src/styles/custom.css'],
-      head: [{ tag: 'script', attrs: { src: `${base.replace(/\/$/, '')}/later-badge.js`, defer: true } }],
+      customCss: ['katex/dist/katex.min.css', './src/styles/custom.css', './src/styles/layout.css'],
+      head: [
+        { tag: 'script', attrs: { src: `${base.replace(/\/$/, '')}/layout-init.js` } },
+        { tag: 'script', attrs: { src: `${base.replace(/\/$/, '')}/later-badge.js`, defer: true } },
+      ],
       sidebar: [
         { label: 'Home', link: '/' },
         { label: 'Method', link: '/method/' },
